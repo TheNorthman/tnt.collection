@@ -254,7 +254,7 @@ function incomingBlock(cityId, key = null, force = false, troopsOnly = false) {
         const title = `${lt ? `loading ${formatDuration(lt)}` : 'loading time not seen'}${jr ? `, then ${formatDuration(jr)} at sea` : ', journey time of this route not learned yet'}`;
         return box(seg('#ea6b62', 0, redW) + seg('#7cc47c', redW, 100 - redW) + marker, title);
     };
-    const rows = fleets.map((f, i) => ({ sw: null, total: i === firstFocus, cells: [cargoOf(f), mute(`${f.returning ? '← ' : ''}${f.other?.name ? cityLabel({ name: f.other.name, producedTradegood: goodOfTownId(tnt.data.storage, f.other) }) : '?'}`), eta(f, now)] }));
+    const rows = fleets.map((f, i) => ({ sw: null, total: i === firstFocus, cells: [cargoOf(f), mute(`${f.returning ? '← ' : ''}${f.other?.name ? cityLabel({ name: f.other.name, producedTradegood: goodOfTownId({ ...tnt.data.storage, city: tnt.ikariam.get.city.own() }, f.other) }) : '?'}`), eta(f, now)] }));
     const goodsFleets = fleets.filter(f => !f.troops), troopFleets = fleets.filter(f => f.troops);
     const total = cargoTotals(goodsFleets);
     // the total is its own line under the table (as a table row its long goods cell made the whole tooltip wide)

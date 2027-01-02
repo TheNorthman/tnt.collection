@@ -1,5 +1,3 @@
-import { constructionOf } from '../../shared/construction.js';
-import { TROOP_FIELDS } from '../../ikariam/troopStore.js';
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
 import './refresh.js';
@@ -76,9 +74,8 @@ tnt.dataCollector = {
         const cur = tnt.ikariam.get.city.current();
         const isOwnCity = !abroad && (cur?.own === true || (tnt.ikariam.get.city.list() || []).some(c => c.own && String(c.id) === currentCityId));
 
-        // only own towns have a record; what is seen of foreign towns goes to the data store (src/ikariam)
+        // the towns themselves are filed by src/ikariam; here only the units and ships of the town on screen are worked out
         if (isOwnCity) this.collectOwnCityData(currentCityId);
-        this.syncCityList();
 
         // Update visual progress AFTER data collection with proper timing
         if (tnt.citySwitcher.isActive) {
@@ -90,8 +87,6 @@ tnt.dataCollector = {
     },
 
     collectOwnCityData(currentCityId) {
-        const prev = $.extend(true, {}, tnt.data.storage.city[currentCityId] || {});
-
         // Units and ships come from the "Troops in the town" reply (open the military advisor's troops tab per city).
         // Until a city's troops were seen, the stored value stays (null = unknown, never 0).
         const garrison = tnt.ikariam.get.military.city(currentCityId);
@@ -106,29 +101,7 @@ tnt.dataCollector = {
         const newer = (k) => !!garrison && Math.max(had.ownedAt?.[k] || 0, (had.sentAt || 0) - 120000) > (garrison.observedAt || 0);   // or TNT sent units from here since
         const army = newer('army') ? had.army : adj ? adj.army : (garrison?.army ?? null);
         const fleet = newer('fleet') ? had.fleet : adj ? adj.fleet : (garrison?.fleet ?? null);
-        // Step 5a: resources, production and the name come from the Ikariam module's getters (verified equal to the old
-        // live reads in a real game). Each value falls back to the old read when the getter has nothing (null).
-        // A stale snapshot (the module is not on this city yet) is ignored, so the old live read is used instead.
-        const fresh = (x) => (x && x.stale === false ? x : null);
-        const info = fresh(tnt.ikariam.get.city.core(currentCityId));
-
-        const listed = (tnt.ikariam.get.city.list() || []).find(c => String(c.id) === String(currentCityId));
-        const cityData = {
-            ...prev,
-            name: info?.name ?? listed?.name ?? prev.name,
-            // stored buildings stay until this page has seen the town's buildings
-            buildings: prev.buildings || {},
-            // coordinates: the dropdown list has "[12:97] " (the old DOM read gave the same text); trade good from the list
-            cityIslandCoords: listed?.coords?.trim() ?? prev.cityIslandCoords,
-            producedTradegood: parseInt(listed?.tradegood ?? prev.producedTradegood),
-            hasConstruction: false,
-            // City level = Town Hall level. The old read of the page's level label was empty in a real game.
-            cityLvl: fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level ?? prev.cityLvl,
-            lastUpdate: Date.now(),
-            isOwn: true
-        };
-
-        // units and ships live in the data store, not in the town record; a value not known now stays as it was
+        // units and ships live in the data store; a value not known now stays as it was
         const troops = {
             militaryAt: garrison?.army ? (garrison.observedAt ?? Date.now()) : (had.militaryAt ?? 0),
             militaryUnits: militaryUnits !== null && !newer('army') ? militaryUnits : (had.militaryUnits ?? null),
@@ -137,50 +110,6 @@ tnt.dataCollector = {
             fleet: fleet !== null ? fleet : (had.fleet ?? null)
         };
         tnt.ikariam.troopStore?.edit([String(currentCityId)], (towns) => { Object.assign(towns[currentCityId], troops); });
-        for (const k of TROOP_FIELDS) delete cityData[k];
-        // Buildings and construction come from the reply data, in any view: the observer files them under the city id they
-        // belong to, so an island or world view keeps them and a header-less reply can not wipe them. Nothing seen in this
-        // page: the stored buildings stay.
-        const live = fresh(tnt.ikariam.get.city.buildings(currentCityId));
-        if (live) {
-            cityData.buildings = buildingList(live.byType, TNT_BUILDING_DEFINITIONS.map(d => d.key));
-            cityData.hasConstruction = live.hasConstruction;
-        } else {
-            cityData.hasConstruction = prev.hasConstruction || false;
-        }
-        // Extra facts the replies carry (only written when known, so an older value is never replaced by a guess)
-        const known = (v) => v !== null && v !== undefined;
-        if (info) {
-            if (known(info.isCapital)) cityData.isCapital = info.isCapital;
-            if (known(info.islandId)) cityData.islandId = info.islandId;
-            Object.assign(cityData, constructionOf(info));
-        }
-
-        // Store in own city data
-        for (const k of ['wineServed', 'wineHeaderAtTavern', 'wineBonusNow', 'wineBonusAt', 'moodSeen']) delete cityData[k];   // kept in the data store now (src/ikariam/facts.js)
-        tnt.data.storage.city[currentCityId] = cityData;
-        tnt.core.storage.save();
-        // tnt.dataCollector.show(); // Moved to tnt.core.init() to avoid double updates. Remove if not needed
-    },
-
-    // The header's city dropdown names every own city (name, coordinates, trade good), so a city that is not the current
-    // one can be kept up to date from any reply. Only cities that already have a stored record are touched.
-    syncCityList() {
-        const list = tnt.ikariam.get.city.list() || [];
-        let changed = false;
-        for (const c of list) {
-            // a foreign town is never one of ours (dev.85 could file a town abroad as an own one)
-            if (!c.own) { if (c.relationship && tnt.data.storage.city[c.id]) { delete tnt.data.storage.city[c.id]; changed = true; } continue; }
-            const rec = tnt.data.storage.city[c.id];
-            if (!rec) continue;
-            const next = {
-                name: c.name ?? rec.name,
-                cityIslandCoords: c.coords ? c.coords.trim() : rec.cityIslandCoords,
-                producedTradegood: c.tradegood !== null && c.tradegood !== undefined ? c.tradegood : rec.producedTradegood
-            };
-            for (const k of Object.keys(next)) if (rec[k] !== next[k]) { rec[k] = next[k]; changed = true; }
-        }
-        if (changed) tnt.core.storage.save();
     },
 
     show() {

@@ -226,7 +226,7 @@ function decorateTowns(roots) {
         else if (r.nodeType === 1) { const c = r.closest(TOWN_SCOPES); if (c) scopes.add(r); else r.querySelectorAll?.(TOWN_SCOPES).forEach(s => scopes.add(s)); }
     }
     if (!scopes.size) return;
-    const storage = tnt.data?.storage || {};
+    const storage = { ...tnt.data?.storage, city: tnt.ikariam?.get?.city?.own?.() || {} };
     const known = knownTownGoods(storage, tnt.ikariam?.get?.city?.list?.() || []);
     scopes.forEach(s => { try { decorateTownNames(s, known, storage); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder town names failed: ${e.message}`, 1); } });
 }

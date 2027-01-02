@@ -142,6 +142,11 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
             if (!entry) return;
             facts.put(id, { 'build.costs': { ...facts.get(id, 'build.costs')?.value, [position]: entry } }, { source: 'window', at });
         },
+        // TNT sent goods from a town: these building slots can no longer pay their next level (until the town is seen again)
+        cleared(id, positions, at) {
+            if (!positions?.length) return;
+            facts.put(id, { 'build.cleared': { ...facts.get(id, 'build.cleared')?.value, ...Object.fromEntries(positions.map(p => [p, at])) } }, { source: 'sent', at });
+        },
         queue(id, queue, opts) { facts.put(id, { 'build.queue': queue }, opts); },
         seedCulture(museum) {
             if (Number.isFinite(museum?.totalTreaties) && !facts.get('player', 'culture.total')) facts.put('player', { 'culture.total': museum.totalTreaties }, { source: 'saved', at: museum.seenAt || 0 });

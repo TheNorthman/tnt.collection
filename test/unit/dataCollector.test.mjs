@@ -19,6 +19,15 @@ tnt.core.storage = { save() { tnt.__saved = (tnt.__saved || 0) + 1; } };
 tnt.citySwitcher = { isActive: false };
 tnt.data.storage = { city: {}, foreign: {}, spy: {} };
 
+// what src/ikariam does on every reply (hook-observe): file the own town's figures and buildings in the data store
+const { createCityStore } = await import('../../src/ikariam/cityStore.js');
+const cityStore = createCityStore({ facts: tnt.ikariam.facts });
+tnt.core.bus.on('ikariam:city.refreshed', (e) => {
+  const o = tnt.ikariam.observer;
+  for (const id of new Set([e.payload.cityId, o.snapshot().cityId])) if (o.ownCityIds().map(Number).includes(Number(id))) cityStore.record(id, o.cityData(id));
+});
+const own = (id) => tnt.ikariam.get.city.own(id);
+
 const list = { city_1: { id: 1, name: 'One', coords: '[1:1] ', tradegood: 3, relationship: 'ownCity' }, city_2: { id: 2, name: 'Two', coords: '[2:2] ', tradegood: 1, relationship: 'ownCity' } };
 const header = (id, wood, over = {}) => ({
   gold: '100', ambrosia: 2, income: 5, upkeep: 1, scientistsUpkeep: -3, godGoldResult: 0, relatedCity: { owncity: 1 },
@@ -31,13 +40,13 @@ const bg = (id, over = {}) => ({
   position: [{ building: 'townHall', name: 'Town Hall', level: 2, isBusy: false, canUpgrade: true, isMaxLevel: false }, { building: 'buildingGround land' }], ...over
 });
 const observe = (r) => tnt.ikariam.observer.observe(r);
-const lvl = (id) => tnt.data.storage.city[id]?.buildings?.townHall?.[0]?.level;
+const lvl = (id) => own(id)?.buildings?.townHall?.[0]?.level;
 const counts = () => tnt.ikariam.troopStore.of(1);
 
 test('own city is stored from reply data, buildings from the reply', () => {
   observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: bg(1) }], ['changeView', ['city', '', []]]]);
   tnt.dataCollector.update();
-  const c = tnt.data.storage.city[1];
+  const c = own(1);
   assert.equal(town(1).wood, 300);
   assert.equal(c.wood, undefined);                                     // the record holds no figures
   assert.equal(lvl(1), 2);
@@ -60,18 +69,18 @@ test('a header-less background reply updates buildings and construction of the r
   const pos = [{ building: 'townHall constructionSite', name: 'Town Hall', level: 2, isBusy: false, canUpgrade: true, isMaxLevel: false, completed: later }, { building: 'buildingGround land' }];
   observe([['updateBackgroundData', bg(1, { underConstruction: 0, endUpgradeTime: later, position: pos })]]);
   tnt.dataCollector.update();
-  const c = tnt.data.storage.city[1];
+  const c = own(1);
   assert.equal(c.hasConstruction, true);
   assert.equal(c.constructionEnd, later * 1000);
   assert.equal(town(1).wood, 310);                                         // resources untouched
 });
 
 test('a foreign city background without header never touches an own city record', () => {
-  const before = JSON.stringify(tnt.data.storage.city[1].buildings);
+  const before = JSON.stringify(own(1).buildings);
   observe([['updateBackgroundData', bg(445, { name: 'Far', position: [] })]]);
   tnt.dataCollector.update();
-  assert.equal(JSON.stringify(tnt.data.storage.city[1].buildings), before);
-  assert.equal(tnt.data.storage.city[445], undefined);
+  assert.equal(JSON.stringify(own(1).buildings), before);
+  assert.equal(own(445), undefined);
 });
 
 test('the dropdown list updates name, coordinates and trade good of stored cities that are not current', () => {
@@ -79,12 +88,12 @@ test('the dropdown list updates name, coordinates and trade good of stored citie
   tnt.data.storage.city[2] = { name: 'old', cityIslandCoords: '[0:0]', producedTradegood: 4, buildings: { townHall: [{ level: 5 }] } };
   observe([['updateGlobalData', { headerData: header(1, 320), backgroundData: bg(1) }]]);
   tnt.dataCollector.update();
-  const c2 = tnt.data.storage.city[2];
+  const c2 = own(2);
   assert.equal(c2.name, 'Two');
   assert.equal(c2.cityIslandCoords, '[2:2]');
   assert.equal(c2.producedTradegood, 1);
   assert.equal(c2.buildings.townHall[0].level, 5);                     // other fields kept
-  assert.equal(tnt.data.storage.city[2].wood, undefined);
+  assert.equal(own(2).wood, undefined);
 });
 
 test('island mine levels are stored once per island by coordinates and shared by the cities there', () => {
@@ -161,4 +170,17 @@ test('the seen upgrade cost is stored per building slot and dropped once that le
   tnt.dataCollector.update();
   await nextRun();
   assert.equal(town(1).buildingCosts, undefined);
+});
+
+test('a town needs no record: the data store keeps it, and a mark taken off after a send stays off', async () => {
+  tnt.data.storage.city = {};
+  observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: bg(1) }]]);
+  await new Promise(r => setTimeout(r, 0));
+  assert.ok(tnt.ikariam.get.city.ownIds().includes('1'));
+  assert.equal(own(1).buildings.townHall[0].upgradable, true);
+  assert.deepEqual(tnt.data.storage.city, {});
+  const { createTownFacts } = await import('../../src/ikariam/townFacts.js');
+  createTownFacts({ facts: tnt.ikariam.facts }).cleared(1, ['0'], Date.now() + 1000);
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(own(1).buildings.townHall[0].upgradable, false);
 });

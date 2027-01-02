@@ -58,17 +58,17 @@ function townFacts(cityId, key) {
 function bookSent(r, srcId, cargo) {
     if (!r || !r.ok || r.onScreen) return;
     // the stock itself is lowered in the store by do.transport.send
-    const city = tnt.data.storage.city?.[srcId]; if (!city) return;
+    if (!tnt.ikariam.get.city.own(srcId)) return;
     const left = town(srcId);
-    // the "can be upgraded" (green) flag was stored when the town was last seen: clear it where the goods that are left no longer pay the next level
+    // the "can be upgraded" (green) mark was seen with the town: take it away where the goods that are left no longer pay the next level
     try {
-        Object.values(city.buildings || {}).flat().forEach(b => {
-            if (!b || !b.upgradable || b.underConstruction) return;
+        const broke = Object.values(left.buildings || {}).flat().filter(b => {
+            if (!b || !b.upgradable || b.underConstruction) return false;
             const c = tnt.tableBuilder.nextCostInfo(srcId, b);
-            if (c && c.items.some(i => Number.isFinite(i.value) && typeof left[i.resource] === 'number' && i.value > left[i.resource])) { b.upgradable = false; b.clearedAt = Date.now(); }
+            return !!c && c.items.some(i => Number.isFinite(i.value) && typeof left[i.resource] === 'number' && i.value > left[i.resource]);
         });
-    } catch (e) { /* no cost data seen yet: the flag stays until the next visit */ }
-    try { tnt.core.storage.save(); } catch (e) { /* kept in memory */ }
+        tnt.ikariam.townFacts?.cleared(srcId, broke.map(b => b.position), Date.now());
+    } catch (e) { /* no cost data seen yet: the mark stays until the next visit */ }
     // show it right away: redraw the tables from the stored numbers
     try {
         const $ = typeof jQuery !== 'undefined' ? jQuery : null;

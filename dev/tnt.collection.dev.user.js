@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.21
+// @version      3.7.0-dev.22
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3597,6 +3597,11 @@
         if (!entry) return;
         facts.put(id, { "build.costs": { ...facts.get(id, "build.costs")?.value, [position]: entry } }, { source: "window", at });
       },
+      // TNT sent goods from a town: these building slots can no longer pay their next level (until the town is seen again)
+      cleared(id, positions, at) {
+        if (!positions?.length) return;
+        facts.put(id, { "build.cleared": { ...facts.get(id, "build.cleared")?.value, ...Object.fromEntries(positions.map((p) => [p, at])) } }, { source: "sent", at });
+      },
       queue(id, queue2, opts) {
         facts.put(id, { "build.queue": queue2 }, opts);
       },
@@ -4985,10 +4990,10 @@
   tnt.ikariam = tnt.ikariam || {};
   tnt.ikariam.observer = createObserver({ bus: tnt.core.bus });
   tnt.ikariam.facts = createFacts({ ns: { get: (...a) => tnt.core.store.ns("facts").get(...a), set: (...a) => tnt.core.store.ns("facts").set(...a) }, emit: (name, payload) => tnt.core.bus.emit(`ikariam:${name}`, payload, "ikariam") });
-  tnt.ikariam.townFacts = createTownFacts({ facts: tnt.ikariam.facts, academyLevel: (id) => (tnt.ikariam.observer.cityData(id)?.buildings?.find((b) => b.type === "academy") ?? tnt.data?.storage?.city?.[id]?.buildings?.academy?.[0])?.level ?? null });
+  tnt.ikariam.townFacts = createTownFacts({ facts: tnt.ikariam.facts, academyLevel: (id) => (tnt.ikariam.observer.cityData(id)?.buildings?.find((b) => b.type === "academy") ?? tnt.ikariam.get?.city?.own(id)?.buildings?.academy?.[0])?.level ?? null });
   var islandFacts = createFacts({ ns: { get: (k, d) => tnt.core.store.ns("islands").get(k, d), set: (k, v) => tnt.core.store.ns("islands").set(k, v) } });
   tnt.ikariam.troopStore = createTroopStore({ facts: tnt.ikariam.facts });
-  tnt.ikariam.islands = createIslandStore({ facts: islandFacts, isOwnCity: (id) => !!tnt.data?.storage?.city?.[id] });
+  tnt.ikariam.islands = createIslandStore({ facts: islandFacts, isOwnCity: (id) => !!tnt.ikariam.get?.city?.own(id) });
   function startFacts() {
     const { facts, townFacts: townFacts2, observer: observer4 } = tnt.ikariam, bus = tnt.core.bus;
     facts.load();
@@ -5231,7 +5236,7 @@
             if (cz) tnt.core.bus.emit("ikariam:premium.citizens", { towns: cz }, "ikariam");
             if (pw) tnt.core.bus.emit("ikariam:premium.wine", pw, "ikariam");
           });
-          const mm = parseMuseumMoods(arr, Object.values(tnt.data?.storage?.city || {}).map((c) => c && c.name));
+          const mm = parseMuseumMoods(arr, Object.values(tnt.ikariam.get.city.own()).map((c) => c && c.name));
           if (mm) tnt.core.bus.emit("ikariam:moods.seen", mm, "ikariam");
           if (tnt.debug?.report && Array.isArray(arr)) arr.filter((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && /culturalPossessions_assign/.test(String(t[1][0]))).forEach((m) => {
             const html = String(m[1][1]).replace(/\s+/g, " "), at = html.indexOf("goodscity");
@@ -5303,7 +5308,7 @@
       }
       tnt.debug?.probe?.("island: raw town entries of other players", () => {
         const cities = typeof ikariam !== "undefined" && ikariam.backgroundView?.screen?.data?.cities || [];
-        const mine = new Set(Object.keys(tnt.data?.storage?.city || {}).map(Number));
+        const mine = new Set(tnt.ikariam.get.city.ownIds().map(Number));
         const foreign = cities.filter((c) => c && Number(c.id) > 0 && !mine.has(Number(c.id)));
         return { ownIdsKnown: mine.size, total: cities.length, sample: foreign.slice(0, 2), allKeys: [...new Set(cities.flatMap((c) => c ? Object.keys(c) : []))] };
       });
@@ -5558,6 +5563,24 @@
     return { satisfaction: value, estimated, mood, moodEstimated, growth: g ? g.value : null, treatyBonus: c ? c.value : null, observedAt: at || null, moodObservedAt: m ? m.at || null : null, growthObservedAt: g ? g.at || null : null, source: s ? s.source : null };
   }
 
+  // src/shared/buildingList.js
+  function buildingList(byType, types) {
+    const out = {};
+    for (const type of types) out[type] = [];
+    for (const [type, list2] of Object.entries(byType || {})) for (const b of list2) {
+      if (!(b.underConstruction || (b.level ?? 0) > 0)) continue;
+      (out[type] || (out[type] = [])).push({ position: String(b.position), level: b.level ?? 0, name: type, underConstruction: b.underConstruction === true, upgradable: b.upgradable === true });
+    }
+    return out;
+  }
+
+  // src/shared/construction.js
+  function constructionOf(core) {
+    if (core?.underConstruction === null || core?.underConstruction === void 0) return {};
+    const building = core.underConstruction >= 0 && core.upgradeEnd > 0;
+    return { constructionEnd: building ? core.upgradeEnd * 1e3 : null, constructionStart: building && core.upgradeStart > 0 ? core.upgradeStart * 1e3 : null };
+  }
+
   // src/ikariam/get.js
   var safeLive = (fn) => {
     try {
@@ -5613,7 +5636,57 @@
       }
       return at === null ? null : freeze({ ...out, observedAt: at, stale: true, saved: true });
     };
-    return {
+    let ids = null;
+    const composed = /* @__PURE__ */ new Map();
+    const forget2 = () => {
+      ids = null;
+      composed.clear();
+    };
+    tnt.core?.bus?.on("ikariam:data.changed", forget2);
+    const later = () => {
+      if (ids === null && !composed.size) queueMicrotask(forget2);
+    };
+    const records = () => tnt.data?.storage?.city || {};
+    function ownIds() {
+      if (!ids) {
+        later();
+        const seen = (facts.towns?.() || []).filter((id) => facts.get(id, "city.resources") || facts.get(id, "city.buildings"));
+        const others = new Set((api2.get.city.list() || []).filter((t) => t.own === false && t.relationship).map((t) => String(t.id)));
+        ids = [.../* @__PURE__ */ new Set([...Object.keys(records()), ...seen])].filter((id) => !others.has(id));
+      }
+      return ids;
+    }
+    function seenOf(id) {
+      let out = composed.get(id);
+      if (out) return out;
+      later();
+      out = { isOwn: true };
+      const at = facts.get(id, "city.resources")?.at;
+      if (at) out.lastUpdate = at;
+      const listed = (api2.get.city.list() || []).find((t) => String(t.id) === id), core = api2.get.city.core(Number(id)), b = api2.get.city.buildings(Number(id));
+      const name = listed?.name ?? core?.name, coords = listed?.coords?.trim(), good2 = parseInt(listed?.tradegood ?? facts.get(id, "city.production")?.value?.tradegoodType);
+      if (name) out.name = name;
+      if (coords) out.cityIslandCoords = coords;
+      if (Number.isFinite(good2)) out.producedTradegood = good2;
+      if (typeof core?.isCapital === "boolean") out.isCapital = core.isCapital;
+      if (Number.isFinite(core?.islandId)) out.islandId = core.islandId;
+      Object.assign(out, constructionOf(core));
+      if (b) {
+        out.buildings = buildingList(b.byType, TNT_BUILDING_DEFINITIONS.map((d) => d.key));
+        out.hasConstruction = b.hasConstruction;
+        const cleared = facts.get(id, "build.cleared")?.value || {};
+        for (const x of Object.values(out.buildings).flat()) if (cleared[x.position] > b.observedAt) {
+          x.upgradable = false;
+          x.clearedAt = cleared[x.position];
+        }
+        const hall = out.buildings.townHall?.[0]?.level;
+        if (Number.isFinite(hall)) out.cityLvl = hall;
+      }
+      composed.set(id, out);
+      return out;
+    }
+    const ownTown = (id) => ({ buildings: {}, ...records()[id], ...seenOf(id) });
+    const api2 = {
       is: { ready: () => observer4.isReady() },
       get: {
         view: { current: () => {
@@ -5689,15 +5762,11 @@
             const id = cur();
             return id === null ? null : freeze({ id, own: observer4.cityData(id) !== null });
           },
-          // Our own towns as TNT knows them across page loads: who each one is (name, coordinates, luxury good, island)
-          // and its buildings; no figures. own() -> { id: town }, own(id) -> town | undefined. Copies one level deep only (they are
-          // asked for on hover and in loops): read them, do not change what is inside.
-          own: (id) => {
-            const all = tnt.data?.storage?.city || {};
-            if (id === void 0) return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, { ...v }]));
-            return id !== null && all[id] ? { ...all[id] } : void 0;
-          },
-          ownIds: () => Object.keys(tnt.data?.storage?.city || {}),
+          // Our own towns as the data store knows them across page loads: who each one is (name, coordinates, luxury good,
+          // island, construction) and its buildings; no figures. own() -> { id: town }, own(id) -> town | undefined. Copies
+          // one level deep only (they are asked for on hover and in loops): read them, do not change what is inside.
+          own: (id) => id === void 0 ? Object.fromEntries(ownIds().map((k) => [k, ownTown(k)])) : id !== null && ownIds().includes(String(id)) ? ownTown(String(id)) : void 0,
+          ownIds: () => ownIds(),
           // The town dropdown of the game; before the first reply is read, the game's own list in the page answers
           list: () => {
             const c = observer4.snapshot().cities ?? modelTowns();
@@ -5709,8 +5778,8 @@
             try {
               const m = typeof ikariam !== "undefined" ? ikariam.model?.relatedCityData : null;
               if (m && typeof m === "object") {
-                const ids = Object.keys(m).filter((k) => /^city_\d+$/.test(k) && m[k] && m[k].relationship === "ownCity").map((k) => k.slice(5));
-                if (ids.length) return ids;
+                const ids2 = Object.keys(m).filter((k) => /^city_\d+$/.test(k) && m[k] && m[k].relationship === "ownCity").map((k) => k.slice(5));
+                if (ids2.length) return ids2;
               }
             } catch (e) {
             }
@@ -5912,6 +5981,7 @@
         }
       }
     };
+    return api2;
   }
   tnt.ikariam = tnt.ikariam || {};
   var num14 = (v) => {
@@ -6915,7 +6985,7 @@
     keepToken(text3);
     const info = parseTrainView(text3, kind);
     const ok = trainFormOk(info, cityId);
-    if (ok && tnt.data.storage.city?.[cityId] && tnt.ikariam.troopStore?.edit([String(cityId)], (towns3) => storeOwned(towns3[cityId], kind, info.owned))) {
+    if (ok && tnt.ikariam.get.city.own(cityId) && tnt.ikariam.troopStore?.edit([String(cityId)], (towns3) => storeOwned(towns3[cityId], kind, info.owned))) {
       try {
         tnt.core.storage.save();
         tnt.dataCollector.show();
@@ -7166,7 +7236,7 @@
           issue("rejected", { command: "island.open", reason: "invalid-id" });
           return false;
         }
-        const cities = tnt.data.storage.city || {};
+        const cities = tnt.ikariam.get.city.own();
         const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
         const here = Object.keys(cities).find((k) => Number(cities[k]?.islandId) === id);
         const curOn = current !== null && Number(cities[current]?.islandId) === id;
@@ -12521,13 +12591,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     tnt.utils.persistCurrentLayout();
   };
 
-  // src/shared/construction.js
-  function constructionOf(core) {
-    if (core?.underConstruction === null || core?.underConstruction === void 0) return {};
-    const building = core.underConstruction >= 0 && core.upgradeEnd > 0;
-    return { constructionEnd: building ? core.upgradeEnd * 1e3 : null, constructionStart: building && core.upgradeStart > 0 ? core.upgradeStart * 1e3 : null };
-  }
-
   // src/ikariam/static/academy.js
   var ACADEMY_PLACES = [0, 8, 12, 16, 22, 28, 35, 43, 51, 60, 69, 79, 89, 100, 111, 122, 134, 146, 159, 172, 185, 198, 212, 227, 241, 256, 271, 287, 302, 318, 335, 351, 368];
 
@@ -12556,17 +12619,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (places && !Number.isFinite(city.academy?.maxScientists)) city.academy = { ...city.academy || {}, maxScientists: places };
     for (const [from, to] of [["wood", "woodWorkers"], ["luxury", "specialWorkers"], ["priests", "priests"]]) if (Number.isFinite(workers?.[from])) city.townHall = { ...city.townHall || {}, [to]: workers[from] };
     return city;
-  }
-
-  // src/shared/buildingList.js
-  function buildingList(byType, types) {
-    const out = {};
-    for (const type of types) out[type] = [];
-    for (const [type, list2] of Object.entries(byType || {})) for (const b of list2) {
-      if (!(b.underConstruction || (b.level ?? 0) > 0)) continue;
-      (out[type] || (out[type] = [])).push({ position: String(b.position), level: b.level ?? 0, name: type, underConstruction: b.underConstruction === true, upgradable: b.upgradable === true });
-    }
-    return out;
   }
 
   // src/modules/resourceOverview/towns.js
@@ -12726,7 +12778,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const cur = tnt.ikariam.get.city.current();
       const isOwnCity = !abroad && (cur?.own === true || (tnt.ikariam.get.city.list() || []).some((c) => c.own && String(c.id) === currentCityId));
       if (isOwnCity) this.collectOwnCityData(currentCityId);
-      this.syncCityList();
       if (tnt.citySwitcher.isActive) {
         setTimeout(() => {
           tnt.citySwitcher.updateVisualProgress();
@@ -12734,7 +12785,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
     },
     collectOwnCityData(currentCityId) {
-      const prev = $.extend(true, {}, tnt.data.storage.city[currentCityId] || {});
       const garrison = tnt.ikariam.get.military.city(currentCityId);
       const adj0 = garrison?.army ? reapply(garrison, currentCityId, garrison.observedAt, tnt.data.storage.troopLedger) : null;
       const militaryUnits = adj0 ? adj0.units : garrison?.units ?? null;
@@ -12744,23 +12794,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const newer = (k) => !!garrison && Math.max(had.ownedAt?.[k] || 0, (had.sentAt || 0) - 12e4) > (garrison.observedAt || 0);
       const army3 = newer("army") ? had.army : adj ? adj.army : garrison?.army ?? null;
       const fleet2 = newer("fleet") ? had.fleet : adj ? adj.fleet : garrison?.fleet ?? null;
-      const fresh = (x) => x && x.stale === false ? x : null;
-      const info = fresh(tnt.ikariam.get.city.core(currentCityId));
-      const listed = (tnt.ikariam.get.city.list() || []).find((c) => String(c.id) === String(currentCityId));
-      const cityData = {
-        ...prev,
-        name: info?.name ?? listed?.name ?? prev.name,
-        // stored buildings stay until this page has seen the town's buildings
-        buildings: prev.buildings || {},
-        // coordinates: the dropdown list has "[12:97] " (the old DOM read gave the same text); trade good from the list
-        cityIslandCoords: listed?.coords?.trim() ?? prev.cityIslandCoords,
-        producedTradegood: parseInt(listed?.tradegood ?? prev.producedTradegood),
-        hasConstruction: false,
-        // City level = Town Hall level. The old read of the page's level label was empty in a real game.
-        cityLvl: fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level ?? prev.cityLvl,
-        lastUpdate: Date.now(),
-        isOwn: true
-      };
       const troops = {
         militaryAt: garrison?.army ? garrison.observedAt ?? Date.now() : had.militaryAt ?? 0,
         militaryUnits: militaryUnits !== null && !newer("army") ? militaryUnits : had.militaryUnits ?? null,
@@ -12771,50 +12804,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       tnt.ikariam.troopStore?.edit([String(currentCityId)], (towns3) => {
         Object.assign(towns3[currentCityId], troops);
       });
-      for (const k of TROOP_FIELDS) delete cityData[k];
-      const live = fresh(tnt.ikariam.get.city.buildings(currentCityId));
-      if (live) {
-        cityData.buildings = buildingList(live.byType, TNT_BUILDING_DEFINITIONS.map((d) => d.key));
-        cityData.hasConstruction = live.hasConstruction;
-      } else {
-        cityData.hasConstruction = prev.hasConstruction || false;
-      }
-      const known4 = (v) => v !== null && v !== void 0;
-      if (info) {
-        if (known4(info.isCapital)) cityData.isCapital = info.isCapital;
-        if (known4(info.islandId)) cityData.islandId = info.islandId;
-        Object.assign(cityData, constructionOf(info));
-      }
-      for (const k of ["wineServed", "wineHeaderAtTavern", "wineBonusNow", "wineBonusAt", "moodSeen"]) delete cityData[k];
-      tnt.data.storage.city[currentCityId] = cityData;
-      tnt.core.storage.save();
-    },
-    // The header's city dropdown names every own city (name, coordinates, trade good), so a city that is not the current
-    // one can be kept up to date from any reply. Only cities that already have a stored record are touched.
-    syncCityList() {
-      const list2 = tnt.ikariam.get.city.list() || [];
-      let changed = false;
-      for (const c of list2) {
-        if (!c.own) {
-          if (c.relationship && tnt.data.storage.city[c.id]) {
-            delete tnt.data.storage.city[c.id];
-            changed = true;
-          }
-          continue;
-        }
-        const rec = tnt.data.storage.city[c.id];
-        if (!rec) continue;
-        const next = {
-          name: c.name ?? rec.name,
-          cityIslandCoords: c.coords ? c.coords.trim() : rec.cityIslandCoords,
-          producedTradegood: c.tradegood !== null && c.tradegood !== void 0 ? c.tradegood : rec.producedTradegood
-        };
-        for (const k of Object.keys(next)) if (rec[k] !== next[k]) {
-          rec[k] = next[k];
-          changed = true;
-        }
-      }
-      if (changed) tnt.core.storage.save();
     },
     show() {
       this.drawn++;
@@ -16013,22 +16002,15 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   }
   function bookSent(r, srcId, cargo) {
     if (!r || !r.ok || r.onScreen) return;
-    const city = tnt.data.storage.city?.[srcId];
-    if (!city) return;
+    if (!tnt.ikariam.get.city.own(srcId)) return;
     const left = town(srcId);
     try {
-      Object.values(city.buildings || {}).flat().forEach((b) => {
-        if (!b || !b.upgradable || b.underConstruction) return;
+      const broke = Object.values(left.buildings || {}).flat().filter((b) => {
+        if (!b || !b.upgradable || b.underConstruction) return false;
         const c = tnt.tableBuilder.nextCostInfo(srcId, b);
-        if (c && c.items.some((i) => Number.isFinite(i.value) && typeof left[i.resource] === "number" && i.value > left[i.resource])) {
-          b.upgradable = false;
-          b.clearedAt = Date.now();
-        }
+        return !!c && c.items.some((i) => Number.isFinite(i.value) && typeof left[i.resource] === "number" && i.value > left[i.resource]);
       });
-    } catch (e) {
-    }
-    try {
-      tnt.core.storage.save();
+      tnt.ikariam.townFacts?.cleared(srcId, broke.map((b) => b.position), Date.now());
     } catch (e) {
     }
     try {
@@ -17095,7 +17077,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     return forcesByIsland({ own: towns(), abroad, codeOf: unitCodeOf });
   }
   var unitName = (kind, code) => (kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find((u) => u.code === code)?.name || code;
-  var townOf = (s) => ({ name: s.name, producedTradegood: goodOfTownId(tnt.data.storage, { id: s.townId }) });
+  var townOf = (s) => ({ name: s.name, producedTradegood: goodOfTownId({ ...tnt.data.storage, city: tnt.ikariam.get.city.own() }, { id: s.townId }) });
   var boxesOf = (kind, stack) => forceBoxes(stack.units, setOf(kind));
   var unitTotal = (units) => Object.values(units).reduce((a, n2) => a + n2, 0);
   function button(key2, kind, stack, stackAt, box2, index) {
@@ -17697,7 +17679,7 @@ ${towns3}`).join("\n");
       }
     }
     if (!scopes.size) return;
-    const storage = tnt.data?.storage || {};
+    const storage = { ...tnt.data?.storage, city: tnt.ikariam?.get?.city?.own?.() || {} };
     const known4 = knownTownGoods(storage, tnt.ikariam?.get?.city?.list?.() || []);
     scopes.forEach((s) => {
       try {
@@ -19254,7 +19236,7 @@ ${towns3}`).join("\n");
       const title = `${lt ? `loading ${formatDuration(lt)}` : "loading time not seen"}${jr ? `, then ${formatDuration(jr)} at sea` : ", journey time of this route not learned yet"}`;
       return box2(seg("#ea6b62", 0, redW) + seg("#7cc47c", redW, 100 - redW) + marker, title);
     };
-    const rows2 = fleets.map((f, i) => ({ sw: null, total: i === firstFocus, cells: [cargoOf(f), mute(`${f.returning ? "\u2190 " : ""}${f.other?.name ? cityLabel({ name: f.other.name, producedTradegood: goodOfTownId(tnt.data.storage, f.other) }) : "?"}`), eta(f, now)] }));
+    const rows2 = fleets.map((f, i) => ({ sw: null, total: i === firstFocus, cells: [cargoOf(f), mute(`${f.returning ? "\u2190 " : ""}${f.other?.name ? cityLabel({ name: f.other.name, producedTradegood: goodOfTownId({ ...tnt.data.storage, city: tnt.ikariam.get.city.own() }, f.other) }) : "?"}`), eta(f, now)] }));
     const goodsFleets = fleets.filter((f) => !f.troops), troopFleets = fleets.filter((f) => f.troops);
     const total = cargoTotals(goodsFleets);
     const totalLine = fleets.length > 1 ? `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px solid ${TIP_COLORS.line};margin-top:2px;padding-top:1px;white-space:nowrap;"><span>${[goodsFleets.length ? goods(total) : "", troopFleets.length ? `${HELM}${bold(fmt(troopFleets.reduce((a, f) => a + (f.units?.count || 0), 0)))}` : ""].filter(Boolean).join(" ")}</span><span>${bold("Total")} ${mute(`${fleets.length} shipments`)}</span></div>` : "";

@@ -7,6 +7,9 @@ import { tnt } from '../core/tnt.js';
 import { createObserver } from './observer.js';
 import { happinessOf } from '../shared/happiness.js';
 import { createCityStore } from './cityStore.js';
+import { buildingList } from '../shared/buildingList.js';
+import { constructionOf } from '../shared/construction.js';
+import { TNT_BUILDING_DEFINITIONS } from './static/buildings.js';
 
 const safeLive = (fn) => { try { const v = fn && fn(); return v && typeof v === 'object' ? v : null; } catch { return null; } };
 const TRADEGOOD = { 1: 'wine', 2: 'marble', 3: 'crystal', 4: 'sulfur' };
@@ -49,7 +52,54 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
         return at === null ? null : freeze({ ...out, observedAt: at, stale: true, saved: true });
     };
 
-    return {
+    // The own towns: every town the store holds header figures or buildings of (only own towns are filed there), plus what earlier
+    // versions kept as town records (read only now, for towns not seen since). A town the game lists as somebody else's is left out.
+    let ids = null;
+    const composed = new Map();
+    const forget = () => { ids = null; composed.clear(); };
+    tnt.core?.bus?.on('ikariam:data.changed', forget);
+    const later = () => { if (ids === null && !composed.size) queueMicrotask(forget); };
+    const records = () => tnt.data?.storage?.city || {};
+    function ownIds() {
+        if (!ids) {
+            later();
+            const seen = (facts.towns?.() || []).filter(id => facts.get(id, 'city.resources') || facts.get(id, 'city.buildings'));
+            const others = new Set((api.get.city.list() || []).filter(t => t.own === false && t.relationship).map(t => String(t.id)));
+            ids = [...new Set([...Object.keys(records()), ...seen])].filter(id => !others.has(id));
+        }
+        return ids;
+    }
+    // what the store says about one town; worked out once per run, laid over the old record each time
+    function seenOf(id) {
+        let out = composed.get(id);
+        if (out) return out;
+        later();
+        out = { isOwn: true };
+        const at = facts.get(id, 'city.resources')?.at;
+        if (at) out.lastUpdate = at;   // when the town itself was last seen (the age shown in tooltips)
+        const listed = (api.get.city.list() || []).find(t => String(t.id) === id), core = api.get.city.core(Number(id)), b = api.get.city.buildings(Number(id));
+        const name = listed?.name ?? core?.name, coords = listed?.coords?.trim(), good = parseInt(listed?.tradegood ?? facts.get(id, 'city.production')?.value?.tradegoodType);
+        if (name) out.name = name;
+        if (coords) out.cityIslandCoords = coords;
+        if (Number.isFinite(good)) out.producedTradegood = good;
+        if (typeof core?.isCapital === 'boolean') out.isCapital = core.isCapital;
+        if (Number.isFinite(core?.islandId)) out.islandId = core.islandId;
+        Object.assign(out, constructionOf(core));
+        if (b) {
+            out.buildings = buildingList(b.byType, TNT_BUILDING_DEFINITIONS.map(d => d.key));
+            out.hasConstruction = b.hasConstruction;
+            // TNT sent goods away since the town was seen: the "can be upgraded" mark stays off where they no longer pay
+            const cleared = facts.get(id, 'build.cleared')?.value || {};
+            for (const x of Object.values(out.buildings).flat()) if (cleared[x.position] > b.observedAt) { x.upgradable = false; x.clearedAt = cleared[x.position]; }
+            const hall = out.buildings.townHall?.[0]?.level;
+            if (Number.isFinite(hall)) out.cityLvl = hall;
+        }
+        composed.set(id, out);
+        return out;
+    }
+    const ownTown = (id) => ({ buildings: {}, ...records()[id], ...seenOf(id) });
+
+    const api = {
         is: { ready: () => observer.isReady() },
         get: {
             view: { current: () => { const v = observer.snapshot().view; return v === null ? null : freeze({ view: v }); } },
@@ -96,15 +146,11 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
                     try { const m = /^city_(\d+)$/.exec(String(typeof ikariam !== 'undefined' ? ikariam.model?.relatedCityData?.selectedCity ?? '' : '')); return m ? Number(m[1]) : null; } catch (e) { return null; }
                 },
                 current: () => { const id = cur(); return id === null ? null : freeze({ id, own: observer.cityData(id) !== null }); },
-                // Our own towns as TNT knows them across page loads: who each one is (name, coordinates, luxury good, island)
-                // and its buildings; no figures. own() -> { id: town }, own(id) -> town | undefined. Copies one level deep only (they are
-                // asked for on hover and in loops): read them, do not change what is inside.
-                own: (id) => {
-                    const all = tnt.data?.storage?.city || {};
-                    if (id === undefined) return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, { ...v }]));
-                    return id !== null && all[id] ? { ...all[id] } : undefined;
-                },
-                ownIds: () => Object.keys(tnt.data?.storage?.city || {}),
+                // Our own towns as the data store knows them across page loads: who each one is (name, coordinates, luxury good,
+                // island, construction) and its buildings; no figures. own() -> { id: town }, own(id) -> town | undefined. Copies
+                // one level deep only (they are asked for on hover and in loops): read them, do not change what is inside.
+                own: (id) => (id === undefined ? Object.fromEntries(ownIds().map(k => [k, ownTown(k)])) : (id !== null && ownIds().includes(String(id)) ? ownTown(String(id)) : undefined)),
+                ownIds: () => ownIds(),
                 // The town dropdown of the game; before the first reply is read, the game's own list in the page answers
                 list: () => { const c = observer.snapshot().cities ?? modelTowns(); return c ? freeze(c.map(x => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === 'ownCity', relationship: x.relationship }))) : null; },
                 // Own city ids in the order the game shows them (Options > Town Order). The model is re-sorted by the game
@@ -254,6 +300,7 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
                 transporters: () => { const t = observer.snapshot().transporters; if (!t) return storedGroup('transporters'); return t ? freeze({ free: t.free, max: t.max, freeFreighters: t.freeFreighters, maxFreighters: t.maxFreighters, observedAt: observer.snapshot().observedAt.transporters }) : null; } }
         }
     };
+    return api;
 }
 
 // hook-observe.js creates the observer; this file hangs the getters on the same object.

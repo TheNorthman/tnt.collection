@@ -35,7 +35,7 @@ const unitName = (kind, code) => (kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_U
 const about = (s) => `${s.name}${s.own ? '' : ' (abroad)'}: ${Object.entries(s.units).map(([c, n]) => `${n} ${unitName(s.kind, c)}`).join(', ')}`;
 
 // the town of a stack with its luxury good, for the picture in front of its name
-const townOf = (s) => ({ name: s.name, producedTradegood: goodOfTownId(tnt.data.storage, { id: s.townId }) });
+const townOf = (s) => ({ name: s.name, producedTradegood: goodOfTownId({ ...tnt.data.storage, city: tnt.ikariam.get.city.own() }, { id: s.townId }) });
 
 // one button per handle of the tables: every full army / navy, the incomplete one and the units outside the set, town by town
 const boxesOf = (kind, stack) => forceBoxes(stack.units, setOf(kind));

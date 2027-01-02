@@ -82,11 +82,11 @@ tnt.ikariam.observer = createObserver({ bus: tnt.core.bus });
 
 // The data store and what fills it. Subscribed before the modules start, so every later listener of the same event finds the new values.
 tnt.ikariam.facts = createFacts({ ns: { get: (...a) => tnt.core.store.ns('facts').get(...a), set: (...a) => tnt.core.store.ns('facts').set(...a) }, emit: (name, payload) => tnt.core.bus.emit(`ikariam:${name}`, payload, 'ikariam') });
-tnt.ikariam.townFacts = createTownFacts({ facts: tnt.ikariam.facts, academyLevel: (id) => (tnt.ikariam.observer.cityData(id)?.buildings?.find(b => b.type === 'academy') ?? tnt.data?.storage?.city?.[id]?.buildings?.academy?.[0])?.level ?? null });
+tnt.ikariam.townFacts = createTownFacts({ facts: tnt.ikariam.facts, academyLevel: (id) => (tnt.ikariam.observer.cityData(id)?.buildings?.find(b => b.type === 'academy') ?? tnt.ikariam.get?.city?.own(id)?.buildings?.academy?.[0])?.level ?? null });
 // islands seen have their own saved key: they are many and rarely change
 const islandFacts = createFacts({ ns: { get: (k, d) => tnt.core.store.ns('islands').get(k, d), set: (k, v) => tnt.core.store.ns('islands').set(k, v) } });
 tnt.ikariam.troopStore = createTroopStore({ facts: tnt.ikariam.facts });
-tnt.ikariam.islands = createIslandStore({ facts: islandFacts, isOwnCity: (id) => !!tnt.data?.storage?.city?.[id] });
+tnt.ikariam.islands = createIslandStore({ facts: islandFacts, isOwnCity: (id) => !!tnt.ikariam.get?.city?.own(id) });
 
 function startFacts() {
     const { facts, townFacts, observer } = tnt.ikariam, bus = tnt.core.bus;
@@ -253,7 +253,7 @@ tnt.ikariam.install = function () {
                     if (pw) tnt.core.bus.emit('ikariam:premium.wine', pw, 'ikariam');
                 });
                 // Museum > Distribute cultural goods: the mood word of every own town
-                const mm = parseMuseumMoods(arr, Object.values(tnt.data?.storage?.city || {}).map(c => c && c.name));
+                const mm = parseMuseumMoods(arr, Object.values(tnt.ikariam.get.city.own()).map(c => c && c.name));
                 if (mm) tnt.core.bus.emit('ikariam:moods.seen', mm, 'ikariam');
                 // dev report: the markup of the distribution view is not recorded yet
                 if (tnt.debug?.report && Array.isArray(arr)) arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /culturalPossessions_assign/.test(String(t[1][0]))).forEach(m => { const html = String(m[1][1]).replace(/\s+/g, ' '), at = html.indexOf('goodscity'); tnt.debug.report('museum: distribution view', { read: mm, markup: html.slice(Math.max(0, at - 700), at + 1500), script: JSON.stringify(m[1][2] ?? null).slice(0, 1500) }); });
@@ -291,7 +291,7 @@ tnt.ikariam.install = function () {
         // dev report: what the island view really knows about other players (all keys of two foreign town entries, the Info box of the selected town, a mine table row)
         tnt.debug?.probe?.('island: raw town entries of other players', () => {
             const cities = (typeof ikariam !== 'undefined' && ikariam.backgroundView?.screen?.data?.cities) || [];
-            const mine = new Set(Object.keys(tnt.data?.storage?.city || {}).map(Number));
+            const mine = new Set(tnt.ikariam.get.city.ownIds().map(Number));
             const foreign = cities.filter(c => c && Number(c.id) > 0 && !mine.has(Number(c.id)));
             return { ownIdsKnown: mine.size, total: cities.length, sample: foreign.slice(0, 2), allKeys: [...new Set(cities.flatMap(c => (c ? Object.keys(c) : [])))] };
         });

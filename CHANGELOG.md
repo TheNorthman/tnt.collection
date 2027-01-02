@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### The data store keeps the towns (3.7.0-dev.22)
+- TNT no longer writes its own town records. Who a town is and its buildings now come from the data store, so a town shows once the game has sent its data. Records saved by earlier versions are still read as a fallback and are left in place.
+
 ### Modules ask the API which towns are ours (3.7.0-dev.21)
 - The tables, tooltips, Intelligence Center, world view buttons and the rest now get the list of own towns from the API (`get.city.own()`), not from TNT's saved records. Nothing should look different.
 
