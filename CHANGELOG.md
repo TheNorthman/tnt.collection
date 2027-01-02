@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Right-click menu on the army and navy buttons (3.7.0-dev.15)
+- The buttons on the world and island views have the same right-click menu as the big handles on the Army and Navy tables: *Send missing*, *Build missing*, *Build new Army / Navy*, and *By sulfur cost* / *By time*.
+
 ### Army and navy buttons stay put when a tooltip opens (3.7.0-dev.14)
 - On the island view the buttons treated a tooltip (and TNT's tables and menus) as if it were a town name on the island, and moved out of its way. They now only make room for the island's own names, and buttons under the mouse are never moved.
 

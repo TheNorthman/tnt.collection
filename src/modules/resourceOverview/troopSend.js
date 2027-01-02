@@ -397,17 +397,19 @@ function missingItem(kind, dstId, box) {
     return { label: `Send missing (${plan.need})`, sub: items };
 }
 
-function handleMenu(x, y, handle) {
-    const kind = handle.dataset.kind, index = Number(handle.dataset.box);
+// The menu of one army or navy handle: a table handle or a button on the world or island view. where: { kind, index (which box), townId,
+// abroad (the units stand in a foreign town) }
+export function handleMenu(x, y, where) {
+    const { kind, index, townId, abroad } = where;
     // units abroad are built at home: "In this town" is then the home town of the group
-    const away = handle.classList.contains('tnt_abroadbox') ? abroadBox(handle.dataset.abroadId, kind, index) : null;
-    if (handle.classList.contains('tnt_abroadbox') && !away) return;
-    const cityId = away ? away.homeId : String(handle.dataset.cityId);
+    const away = abroad ? abroadBox(townId, kind, index) : null;
+    if (abroad && !away) return;
+    const cityId = away ? away.homeId : String(townId);
     const complete = !Object.keys(wantedFor(kind, cityId, index, 'missing', [cityId], away).wanted).length;
     const scopes = (mode) => BUILD_SCOPES.map(([scope, label]) => ({ label: away && scope === 'town' ? `In ${away.home}` : label, run: () => planWindow(kind, cityId, index, mode, scope, away) }));
-    const pick = (value, label) => ({ label: `${buildBy() === value ? '☑' : '☐'} ${label}`, run: () => { tnt.settings.set('buildBy', value); handleMenu(x, y, handle); } });
+    const pick = (value, label) => ({ label: `${buildBy() === value ? '☑' : '☐'} ${label}`, run: () => { tnt.settings.set('buildBy', value); handleMenu(x, y, where); } });
     menu(x, y, [
-        missingItem(kind, String(away ? handle.dataset.abroadId : cityId), away ? away.box : forceBoxes(town(cityId)?.[kind], fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults))[index]),
+        missingItem(kind, String(away ? townId : cityId), away ? away.box : forceBoxes(town(cityId)?.[kind], fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults))[index]),
         null,
         { label: complete ? 'Build missing (nothing is missing)' : 'Build missing', off: complete, sub: scopes('missing') },
         { label: `Build new ${kind === 'army' ? 'Army' : 'Navy'}`, sub: scopes('new') },
@@ -442,7 +444,8 @@ function onContext(e) {
     if (handle) {
         e.preventDefault();
         $(handle).trigger('mouseout');   // its tooltip would cover the menu
-        handleMenu(e.clientX, e.clientY, handle);
+        const abroad = handle.classList.contains('tnt_abroadbox');
+        handleMenu(e.clientX, e.clientY, { kind: handle.dataset.kind, index: Number(handle.dataset.box), townId: abroad ? handle.dataset.abroadId : handle.dataset.cityId, abroad });
         return;
     }
     const td = e.target.closest?.(`${TABLES.split(', ').map(t => t + ' td').join(', ')}`);

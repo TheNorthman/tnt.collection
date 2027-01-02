@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.14
+// @version      3.7.0-dev.15
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14867,19 +14867,19 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (plan2.several.n > plan2.each[0].n) items.unshift({ label: `From several towns (${count(plan2.several.n)})`, title: Object.entries(plan2.several.bySrc).map(([id, u]) => `${cityName(id)}: ${unitList(kind, u)}`).join("\n"), run: () => deployFrom(dstId, kind, plan2.several.bySrc) });
     return { label: `Send missing (${plan2.need})`, sub: items };
   }
-  function handleMenu(x, y, handle) {
-    const kind = handle.dataset.kind, index = Number(handle.dataset.box);
-    const away = handle.classList.contains("tnt_abroadbox") ? abroadBox(handle.dataset.abroadId, kind, index) : null;
-    if (handle.classList.contains("tnt_abroadbox") && !away) return;
-    const cityId = away ? away.homeId : String(handle.dataset.cityId);
+  function handleMenu(x, y, where) {
+    const { kind, index, townId, abroad } = where;
+    const away = abroad ? abroadBox(townId, kind, index) : null;
+    if (abroad && !away) return;
+    const cityId = away ? away.homeId : String(townId);
     const complete = !Object.keys(wantedFor(kind, cityId, index, "missing", [cityId], away).wanted).length;
     const scopes = (mode) => BUILD_SCOPES.map(([scope, label]) => ({ label: away && scope === "town" ? `In ${away.home}` : label, run: () => planWindow(kind, cityId, index, mode, scope, away) }));
     const pick = (value, label) => ({ label: `${buildBy() === value ? "\u2611" : "\u2610"} ${label}`, run: () => {
       tnt.settings.set("buildBy", value);
-      handleMenu(x, y, handle);
+      handleMenu(x, y, where);
     } });
     menu(x, y, [
-      missingItem(kind, String(away ? handle.dataset.abroadId : cityId), away ? away.box : forceBoxes(town(cityId)?.[kind], fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults))[index]),
+      missingItem(kind, String(away ? townId : cityId), away ? away.box : forceBoxes(town(cityId)?.[kind], fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults))[index]),
       null,
       { label: complete ? "Build missing (nothing is missing)" : "Build missing", off: complete, sub: scopes("missing") },
       { label: `Build new ${kind === "army" ? "Army" : "Navy"}`, sub: scopes("new") },
@@ -14922,7 +14922,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (handle) {
       e.preventDefault();
       $(handle).trigger("mouseout");
-      handleMenu(e.clientX, e.clientY, handle);
+      const abroad = handle.classList.contains("tnt_abroadbox");
+      handleMenu(e.clientX, e.clientY, { kind: handle.dataset.kind, index: Number(handle.dataset.box), townId: abroad ? handle.dataset.abroadId : handle.dataset.cityId, abroad });
       return;
     }
     const td = e.target.closest?.(`${TABLES.split(", ").map((t) => t + " td").join(", ")}`);
@@ -17458,6 +17459,12 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     b.style.cssText = `position:relative;box-sizing:border-box;width:26px;height:26px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(box2)};`;
     b.innerHTML = `<span style="position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font:bold 10px Arial,sans-serif;color:#000;background:#fdf7dd;border:1px solid #542c0f;border-radius:3px;padding:0 2px;white-space:nowrap;pointer-events:none">${unitTotal(box2.units).toLocaleString()}</span>`;
     tnt.tooltip.bindToElement($(b), () => drag2 ? "" : tnt.tooltip.badgeTip(kind, box2, townOf(stack), !stack.own), true);
+    b.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      tnt.tooltip.hide();
+      handleMenu(e.clientX, e.clientY, { kind, index, townId: stack.townId, abroad: !stack.own });
+    });
     return b;
   }
   function removeBox(box2) {

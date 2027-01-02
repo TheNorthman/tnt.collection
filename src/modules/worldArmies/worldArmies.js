@@ -14,7 +14,7 @@ import { STATE_STYLE, findRecord } from '../../shared/playerTrack.js';
 import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE as PICTURE } from '../../shared/fullForce.js';
 import { unitPanel } from './unitPanel.js';
 import { missionPanel } from './missionPanel.js';
-import { deployFrom, menu, bind as bindTroopSend } from '../resourceOverview/troopSend.js';
+import { deployFrom, menu, handleMenu, bind as bindTroopSend } from '../resourceOverview/troopSend.js';
 
 // the same pictures and colours as the Big Full Army / Navy handles of the tables
 const setOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
@@ -52,6 +52,12 @@ function button(key, kind, stack, stackAt, box, index) {
     b.innerHTML = `<span style="position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font:bold 10px Arial,sans-serif;color:#000;background:#fdf7dd;border:1px solid #542c0f;border-radius:3px;padding:0 2px;white-space:nowrap;pointer-events:none">${unitTotal(box.units).toLocaleString()}</span>`;
     // TNT's own tooltip, built when hovered; none while a button is being dragged
     tnt.tooltip.bindToElement($(b), () => (drag ? '' : tnt.tooltip.badgeTip(kind, box, townOf(stack), !stack.own)), true);
+    // right click: the same menu as on the tables' handles
+    b.addEventListener('contextmenu', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        tnt.tooltip.hide();   // it would cover the menu
+        handleMenu(e.clientX, e.clientY, { kind, index, townId: stack.townId, abroad: !stack.own });
+    });
     return b;
 }
 
