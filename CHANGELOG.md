@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### The panel's buttons stay put when the table is hidden (3.7.0-dev.2)
+- With the panel in auto hide, the minimize, city switcher and Intelligence Center buttons jumped up onto the Abroad rows. They now stay on the table's top header, as when the panel is open.
+
 ### Inactive players' towns get their chip (3.7.0-dev.1)
 - The island view writes such a town as "Name (i)", which the chip labels and player names did not recognise. The "(i)" stays on the label.
 - The green dot is also shown for a town the game says we may look into (a spy there).

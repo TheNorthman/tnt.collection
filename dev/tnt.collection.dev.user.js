@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.1
+// @version      3.7.0-dev.2
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -22313,20 +22313,6 @@ body[data-tnt] #tnt_info_buildings.minimized table tr.tnt_category_header th {
     box-sizing: border-box !important;
     line-height: 17px !important;
     overflow: hidden !important;
-}
-
-/* External controls remain visible and positioned in minimized state */
-body[data-tnt] #tnt_info_resources.minimized .tnt_external_controls,
-body[data-tnt] #tnt_info_buildings.minimized .tnt_external_controls {
-    position: absolute !important;
-    top: 2px !important;
-    left: 2px !important;
-    width: 116px !important;
-    height: 18px !important;
-    z-index: 1000 !important;
-    pointer-events: none !important;
-    padding: 0 !important;
-    box-sizing: border-box !important;
 }
 
 /* Remove all conflicting minimized button positioning - buttons are now external */
