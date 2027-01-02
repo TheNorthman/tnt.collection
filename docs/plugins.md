@@ -40,7 +40,7 @@ unsafeWindow.tntCollection ? use() : document.addEventListener('tntCollection:ap
 
 A working example to install: [`examples/tnt-api-test.user.js`](examples/tnt-api-test.user.js).
 
-There are no actions: other scripts cannot send anything through TNT. Written for Tampermonkey in Chromium browsers and not yet tried in the real game; Firefox is not supported yet.
+There are no actions: other scripts cannot send anything through TNT. Confirmed in the real game with Tampermonkey in a Chromium browser (2027-01-02); Firefox is not supported yet.
 
 ## The api object
 
