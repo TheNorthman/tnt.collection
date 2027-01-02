@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.2
+// @version      3.7.0-dev.3
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -17628,6 +17628,10 @@ ${towns3}`).join("\n");
     const sorted2 = sortByOrder(slots, order, (i) => entryIds[i]);
     return sorted2.every((v, k) => v === slots[k]) ? null : { slots, sorted: sorted2 };
   }
+  function ownTownsFirst(ids, list) {
+    const foreign = new Set((list || []).filter((c) => c.relationship && c.relationship !== "ownCity").map((c) => String(c.id)));
+    return [...ids.filter((id) => !foreign.has(String(id))), ...ids.filter((id) => foreign.has(String(id)))];
+  }
 
   // src/modules/cityOrder/cityOrder.js
   var SLOT_CLASSES = ["alt", "first-child", "last-child"];
@@ -18031,7 +18035,12 @@ ${towns3}`).join("\n");
       }, 1500);
     },
     nextCity() {
-      const allCities = Object.keys(tnt.get.player.list.cities());
+      let list = null;
+      try {
+        list = tnt.ikariam.get.city.list();
+      } catch (e) {
+      }
+      const allCities = ownTownsFirst(Object.keys(tnt.get.player.list.cities()), list);
       for (const cityId of allCities) {
         if (!this.visitedCities.includes(cityId)) {
           this.switchToCity(cityId);

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### City switcher visits towns abroad last (3.7.0-dev.3)
+- All your own towns are visited first, then the occupied and other foreign towns. Started with the Town Hall open, your towns are read without a page reload.
+
 ### The panel's buttons stay put when the table is hidden (3.7.0-dev.2)
 - With the panel in auto hide, the minimize, city switcher and Intelligence Center buttons jumped up onto the Abroad rows. They now stay on the table's top header, as when the panel is open.
 

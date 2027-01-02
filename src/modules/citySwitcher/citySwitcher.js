@@ -1,4 +1,5 @@
 import { tnt } from '../../core/tnt.js';
+import { ownTownsFirst } from '../../shared/cityOrder.js';
 // City switcher module - CLEANER debug version
 tnt.citySwitcher = {
     isActive: false,
@@ -35,7 +36,11 @@ tnt.citySwitcher = {
     },
 
     nextCity() {
-        const allCities = Object.keys(tnt.get.player.list.cities());
+        // our own towns first: with a dialog such as the Town Hall open the game switches between them without a reload, which ends
+        // in a town abroad
+        let list = null;
+        try { list = tnt.ikariam.get.city.list(); } catch (e) { /* town list not there yet: the given order */ }
+        const allCities = ownTownsFirst(Object.keys(tnt.get.player.list.cities()), list);
         // console.log(`[TNT] Looking for next city. Visited: [${this.visitedCities.join(', ')}]`);
 
         for (const cityId of allCities) {

@@ -64,3 +64,10 @@ export function planList(entryIds, order) {
     const sorted = sortByOrder(slots, order, (i) => entryIds[i]);
     return sorted.every((v, k) => v === slots[k]) ? null : { slots, sorted };
 }
+
+// ids with our own towns first, then the others (occupied and other foreign towns), each part in the order given.
+// list: [{ id, relationship }] as get.city.list() gives it; an id it does not know counts as our own.
+export function ownTownsFirst(ids, list) {
+    const foreign = new Set((list || []).filter(c => c.relationship && c.relationship !== 'ownCity').map(c => String(c.id)));
+    return [...ids.filter(id => !foreign.has(String(id))), ...ids.filter(id => foreign.has(String(id)))];
+}

@@ -31,7 +31,7 @@
       "v": false
      },
      "nextCity": {
-      "fn": "o = { f() {\n  const allCities = Object.keys(tnt.get.player.list.cities());\n  for (const cityId of allCities) {\n    if (!this.visitedCities.includes(cityId)) {\n      this.switchToCity(cityId);\n      return;\n    }\n  }\n  this.end();\n} };"
+      "fn": "o = { f() {\n  let list = null;\n  try {\n    list = tnt.ikariam.get.city.list();\n  } catch (e) {\n  }\n  const allCities = ownTownsFirst(Object.keys(tnt.get.player.list.cities()), list);\n  for (const cityId of allCities) {\n    if (!this.visitedCities.includes(cityId)) {\n      this.switchToCity(cityId);\n      return;\n    }\n  }\n  this.end();\n} };"
      },
      "restoreNormalVisualState": {
       "fn": "o = { f() {\n  this.visitedCities = [];\n  if ($(\"#tnt_info_resources\").is(\":visible\") && $(\"body\").attr(\"id\") === \"city\") {\n    const resourceTable = tnt.tableBuilder.buildTable(\"resources\");\n    $(\"#tnt_info_resources_content\").html(resourceTable);\n    const buildingTable = tnt.tableBuilder.buildTable(\"buildings\");\n    $(\"#tnt_info_buildings_content\").html(buildingTable);\n    tnt.tableBuilder.fillMilitaryTables();\n    tnt.tableBuilder.attachEventHandlers();\n  }\n} };"
