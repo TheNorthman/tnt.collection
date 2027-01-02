@@ -26,6 +26,8 @@ import { predict } from '../../shared/battleSim.js';
 import { town, towns } from '../resourceOverview/towns.js';
 import { comparedTown, abroadBox } from '../resourceOverview/abroadList.js';
 
+const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
 // Wine runway bar (full = 14 days; red under 1 day, orange 1 to 7, green over 7), shared by the resource and the town tooltip
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
 const RES_NAME = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
@@ -780,6 +782,28 @@ Object.assign(tnt.tooltip, {
 
     // One Big Full Army / Navy handle: what it holds and what is missing.
     // away: a handle of units standing in a foreign town ({ box, home, town } from abroadList)
+    // An army / navy button on the world and island views: a picture and a big number per unit type, missing ones in red, the total
+    // at the bottom (tooltips open above the mouse). place: the town's name, " (abroad)" included.
+    badgeTip(kind, box, place) {
+        const defs = kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS, name = kind === 'army' ? 'army' : 'navy';
+        const set = box.extra ? box.units : { ...box.units, ...Object.fromEntries(Object.keys(box.missing || {}).map(c => [c, box.units[c] || 0])) };
+        const tiles = defs.filter(u => u.code in set).map(u => {
+            const n = box.units[u.code] || 0, miss = (box.missing || {})[u.code] || 0;
+            return `<div style="min-width:52px;text-align:center;"><div style="height:36px;${n ? '' : 'opacity:.35;'}">${spriteIcon(u, 36).replace('margin-right:5px;', '')}</div><div style="font-size:16px;font-weight:bold;color:#000;line-height:1.2;">${fmt(n)}</div>${miss ? `<div style="font-size:11px;font-weight:bold;color:${TIP_COLORS.red};line-height:1.1;">-${fmt(miss)}</div>` : ''}<div style="font-size:9.5px;color:${TIP_COLORS.mute};line-height:1.2;max-width:64px;">${u.name}</div></div>`;
+        }).join('');
+        const total = Object.values(box.units).reduce((a, n) => a + n, 0), pct = Math.floor((box.ratio || 0) * 100);
+        const sum = `<div style="text-align:center;margin:4px 0 2px;"><b style="font-size:20px;color:#000;">${fmt(total)}</b> <span style="color:${TIP_COLORS.mute};">${kind === 'army' ? 'units' : 'ships'}</span></div>`;
+        const share = box.full || box.extra ? '' : bar({ pct, label: `${pct}% of a full ${name}`, kind: 'warn' });
+        return tip({ minWidth: 220, title: box.full ? `Full ${name}` : box.extra ? 'Outside the full set' : `Incomplete ${name}`, titleSub: escHtml(place),
+            extraBars: [`<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px 8px;max-width:340px;">${tiles}</div>`, sum, share] });
+    },
+
+    // The enemy chip of an island on the world view: each player with their towns there and the town levels.
+    enemyTownsTip(players) {
+        const frames = players.map(p => frame(escHtml(p.name), p.towns.map(t => `<div style="display:flex;justify-content:space-between;gap:14px;"><span>${escHtml(t.name)}</span><b style="color:#000;">${t.level ? fmt(t.level) : ''}</b></div>`).join('')));
+        return tip({ minWidth: 200, title: 'Enemy towns here', extraBars: frames });
+    },
+
     fullForceTip(kind, index, cityId, away) {
         const force = FULL_FORCES[kind];
         const city = away ? null : town(cityId), set = fullSet(tnt.settings.get(force.setting), force.defaults), box = away ? away.box : forceBoxes(city?.[kind], set)[index];

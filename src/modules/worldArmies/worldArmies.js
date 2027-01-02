@@ -41,12 +41,18 @@ function button(key, kind, stack, stackAt, box, index) {
     const b = document.createElement('div');
     b.className = 'tnt_world_btn';
     b.dataset.island = key; b.dataset.kind = kind; b.dataset.stack = String(stackAt); b.dataset.box = String(index);
-    const what = box.full ? `Full ${LABEL[kind].toLowerCase()}` : box.extra ? 'Outside the full set' : `Incomplete ${LABEL[kind].toLowerCase()}`;
-    b.title = `${what} in ${stack.name}${stack.own ? '' : ' (abroad)'}\n${Object.entries(box.units).map(([c, n]) => `${n} ${unitName(kind, c)}`).join(', ')}`;
+    const place = `${stack.name}${stack.own ? '' : ' (abroad)'}`;
+    b.dataset.tip = `${place} ${JSON.stringify([box.full, box.extra, box.units, box.missing])}`;   // what the button shows: a change redraws it
+    b.setAttribute('aria-label', `${place}: ${Object.entries(box.units).map(([c, n]) => `${n} ${unitName(kind, c)}`).join(', ')}`);
     b.style.cssText = `position:relative;box-sizing:border-box;width:26px;height:26px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${PICTURE[kind]},${boxColor(box)};`;
     b.innerHTML = `<span style="position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font:bold 10px Arial,sans-serif;color:#000;background:#fdf7dd;border:1px solid #542c0f;border-radius:3px;padding:0 2px;white-space:nowrap;pointer-events:none">${unitTotal(box.units).toLocaleString()}</span>`;
+    // TNT's own tooltip, built when hovered; none while a button is being dragged
+    tnt.tooltip.bindToElement($(b), () => (drag ? '' : tnt.tooltip.badgeTip(kind, box, place)), true);
     return b;
 }
+
+// a box that is redrawn under the pointer never gets its mouse-out: close the tooltip with it
+function removeBox(box) { if (!box) return; if (box.matches(':hover')) tnt.tooltip.hide(); box.remove(); }
 
 // the chip colours of the town's player: "me" for own towns, else the state set for the owner in the Intelligence Center
 function chipStyle(s) {
@@ -84,7 +90,8 @@ function enemyChip(players, named) {
     const st = STATE_STYLE.enemy, c = document.createElement('div');
     c.className = 'tnt_world_enemy';
     c.textContent = nameAndTowns(rows);
-    c.title = players.map(p => `${p.name}: ${p.towns.map(t => (t.level ? `${t.name} (${t.level})` : t.name)).join(', ')}`).join('\n');
+    c.dataset.tip = JSON.stringify(players.map(p => [p.name, p.towns.map(t => [t.name, t.level])]));
+    tnt.tooltip.bindToElement($(c), () => (drag ? '' : tnt.tooltip.enemyTownsTip(players)), true);
     c.style.cssText = `max-width:160px;width:max-content;padding:0 6px;border:1px solid ${st.c};border-radius:8px;background:${st.bg};color:${st.c};font:bold 11px/13px Arial,sans-serif;text-align:center;white-space:pre-line;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
     return c;
 }
@@ -132,10 +139,10 @@ function drawIsland() {
     for (const { el, id, name } of islandSpots()) {
         const buttons = stacks.filter(x => x.s.townId === id).sort((a, b) => (a.s.kind === 'army' ? 0 : 1) - (b.s.kind === 'army' ? 0 : 1))
             .flatMap(({ key, s, at }) => boxesOf(s.kind, s).map((b, i) => button(key, s.kind, s, at, b, i)));
-        const sig = buttons.map(b => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join('|');
+        const sig = buttons.map(b => `${b.dataset.stack}.${b.dataset.box}.${b.dataset.tip}.${b.style.background}`).join('|');
         let box = el.querySelector(':scope > .tnt_world');
         if ((box?.dataset.sig || '') !== sig) {
-            box?.remove(); box = null;
+            removeBox(box); box = null;
             if (!sig) continue;
             box = document.createElement('div');
             box.className = 'tnt_world'; box.dataset.sig = sig;
@@ -205,10 +212,10 @@ function draw() {
         const here = enemies[key] || [], hostile = new Map(here.flatMap(p => p.towns.map(t => [t.name, p.name])));
         const cards = [...towns.values()].map(t => card(key, t, !t[0].s.own && hostile.get(t[0].s.name)));
         const chips = [enemyChip(here, new Set([...towns.values()].map(t => t[0].s.name)))].filter(Boolean);
-        const sig = chips.map(c => c.textContent + c.title).join('/') + cards.map(c => c.firstChild.style.color + c.textContent + [...c.querySelectorAll('.tnt_world_btn')].map(b => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join('|')).join('/');
+        const sig = chips.map(c => c.textContent + c.dataset.tip).join('/') + cards.map(c => c.firstChild.style.color + c.textContent + [...c.querySelectorAll('.tnt_world_btn')].map(b => `${b.dataset.stack}.${b.dataset.box}.${b.dataset.tip}.${b.style.background}`).join('|')).join('/');
         let box = el.querySelector(':scope > .tnt_world');
         if ((box?.dataset.sig || '') === sig) continue;
-        box?.remove();
+        removeBox(box);
         if (!sig) continue;
         box = document.createElement('div');
         box.className = 'tnt_world'; box.dataset.sig = sig;
@@ -269,7 +276,7 @@ function bindDrag() {
         if (!drag.ghost) {
             if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 4) return;
             drag.ghost = drag.button.cloneNode(true);
-            drag.ghost.removeAttribute('title');
+            tnt.tooltip.hide();
             Object.assign(drag.ghost.style, { position: 'fixed', margin: '0', zIndex: '100000002', pointerEvents: 'none' });
             document.body.appendChild(drag.ghost);
         }

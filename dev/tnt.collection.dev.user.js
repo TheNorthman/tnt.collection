@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.11
+// @version      3.7.0-dev.12
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -17421,7 +17421,6 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   var setOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
   var option2 = (key2) => tnt.settings.get(key2, true) !== false;
   var OWN = { c: "#1d7a1d", bg: "#DDF0D0" };
-  var LABEL = { army: "Army", fleet: "Navy" };
   var forces = {};
   var drag2 = null;
   function gather() {
@@ -17444,12 +17443,18 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     b.dataset.kind = kind;
     b.dataset.stack = String(stackAt);
     b.dataset.box = String(index);
-    const what = box2.full ? `Full ${LABEL[kind].toLowerCase()}` : box2.extra ? "Outside the full set" : `Incomplete ${LABEL[kind].toLowerCase()}`;
-    b.title = `${what} in ${stack.name}${stack.own ? "" : " (abroad)"}
-${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join(", ")}`;
+    const place2 = `${stack.name}${stack.own ? "" : " (abroad)"}`;
+    b.dataset.tip = `${place2} ${JSON.stringify([box2.full, box2.extra, box2.units, box2.missing])}`;
+    b.setAttribute("aria-label", `${place2}: ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join(", ")}`);
     b.style.cssText = `position:relative;box-sizing:border-box;width:26px;height:26px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(box2)};`;
     b.innerHTML = `<span style="position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font:bold 10px Arial,sans-serif;color:#000;background:#fdf7dd;border:1px solid #542c0f;border-radius:3px;padding:0 2px;white-space:nowrap;pointer-events:none">${unitTotal(box2.units).toLocaleString()}</span>`;
+    tnt.tooltip.bindToElement($(b), () => drag2 ? "" : tnt.tooltip.badgeTip(kind, box2, place2), true);
     return b;
+  }
+  function removeBox(box2) {
+    if (!box2) return;
+    if (box2.matches(":hover")) tnt.tooltip.hide();
+    box2.remove();
   }
   function chipStyle2(s) {
     if (s.own) return OWN;
@@ -17480,7 +17485,8 @@ ${towns3}`).join("\n");
     const st = STATE_STYLE.enemy, c = document.createElement("div");
     c.className = "tnt_world_enemy";
     c.textContent = nameAndTowns(rows2);
-    c.title = players.map((p) => `${p.name}: ${p.towns.map((t) => t.level ? `${t.name} (${t.level})` : t.name).join(", ")}`).join("\n");
+    c.dataset.tip = JSON.stringify(players.map((p) => [p.name, p.towns.map((t) => [t.name, t.level])]));
+    tnt.tooltip.bindToElement($(c), () => drag2 ? "" : tnt.tooltip.enemyTownsTip(players), true);
     c.style.cssText = `max-width:160px;width:max-content;padding:0 6px;border:1px solid ${st.c};border-radius:8px;background:${st.bg};color:${st.c};font:bold 11px/13px Arial,sans-serif;text-align:center;white-space:pre-line;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
     return c;
   }
@@ -17525,10 +17531,10 @@ ${towns3}`).join("\n");
     const labels = labelRects();
     for (const { el, id, name } of islandSpots()) {
       const buttons2 = stacks.filter((x) => x.s.townId === id).sort((a, b) => (a.s.kind === "army" ? 0 : 1) - (b.s.kind === "army" ? 0 : 1)).flatMap(({ key: key2, s, at }) => boxesOf(s.kind, s).map((b, i) => button(key2, s.kind, s, at, b, i)));
-      const sig = buttons2.map((b) => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join("|");
+      const sig = buttons2.map((b) => `${b.dataset.stack}.${b.dataset.box}.${b.dataset.tip}.${b.style.background}`).join("|");
       let box2 = el.querySelector(":scope > .tnt_world");
       if ((box2?.dataset.sig || "") !== sig) {
-        box2?.remove();
+        removeBox(box2);
         box2 = null;
         if (!sig) continue;
         box2 = document.createElement("div");
@@ -17607,10 +17613,10 @@ ${towns3}`).join("\n");
       const here = enemies[key2] || [], hostile = new Map(here.flatMap((p) => p.towns.map((t) => [t.name, p.name])));
       const cards = [...towns3.values()].map((t) => card(key2, t, !t[0].s.own && hostile.get(t[0].s.name)));
       const chips = [enemyChip(here, new Set([...towns3.values()].map((t) => t[0].s.name)))].filter(Boolean);
-      const sig = chips.map((c) => c.textContent + c.title).join("/") + cards.map((c) => c.firstChild.style.color + c.textContent + [...c.querySelectorAll(".tnt_world_btn")].map((b) => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join("|")).join("/");
+      const sig = chips.map((c) => c.textContent + c.dataset.tip).join("/") + cards.map((c) => c.firstChild.style.color + c.textContent + [...c.querySelectorAll(".tnt_world_btn")].map((b) => `${b.dataset.stack}.${b.dataset.box}.${b.dataset.tip}.${b.style.background}`).join("|")).join("/");
       let box2 = el.querySelector(":scope > .tnt_world");
       if ((box2?.dataset.sig || "") === sig) continue;
-      box2?.remove();
+      removeBox(box2);
       if (!sig) continue;
       box2 = document.createElement("div");
       box2.className = "tnt_world";
@@ -17683,7 +17689,7 @@ ${towns3}`).join("\n");
       if (!drag2.ghost) {
         if (Math.abs(e.clientX - drag2.x) + Math.abs(e.clientY - drag2.y) < 4) return;
         drag2.ghost = drag2.button.cloneNode(true);
-        drag2.ghost.removeAttribute("title");
+        tnt.tooltip.hide();
         Object.assign(drag2.ghost.style, { position: "fixed", margin: "0", zIndex: "100000002", pointerEvents: "none" });
         document.body.appendChild(drag2.ghost);
       }
@@ -19338,6 +19344,7 @@ ${towns3}`).join("\n");
   }
 
   // src/modules/tooltip/cellTips.js
+  var escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
   var RES_INDEX2 = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
   var RES_NAME2 = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
   var GREEN = "#7cc47c";
@@ -20096,6 +20103,30 @@ ${towns3}`).join("\n");
     },
     // One Big Full Army / Navy handle: what it holds and what is missing.
     // away: a handle of units standing in a foreign town ({ box, home, town } from abroadList)
+    // An army / navy button on the world and island views: a picture and a big number per unit type, missing ones in red, the total
+    // at the bottom (tooltips open above the mouse). place: the town's name, " (abroad)" included.
+    badgeTip(kind, box2, place2) {
+      const defs = kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS, name = kind === "army" ? "army" : "navy";
+      const set = box2.extra ? box2.units : { ...box2.units, ...Object.fromEntries(Object.keys(box2.missing || {}).map((c) => [c, box2.units[c] || 0])) };
+      const tiles = defs.filter((u) => u.code in set).map((u) => {
+        const n2 = box2.units[u.code] || 0, miss = (box2.missing || {})[u.code] || 0;
+        return `<div style="min-width:52px;text-align:center;"><div style="height:36px;${n2 ? "" : "opacity:.35;"}">${spriteIcon(u, 36).replace("margin-right:5px;", "")}</div><div style="font-size:16px;font-weight:bold;color:#000;line-height:1.2;">${fmt(n2)}</div>${miss ? `<div style="font-size:11px;font-weight:bold;color:${TIP_COLORS.red};line-height:1.1;">-${fmt(miss)}</div>` : ""}<div style="font-size:9.5px;color:${TIP_COLORS.mute};line-height:1.2;max-width:64px;">${u.name}</div></div>`;
+      }).join("");
+      const total = Object.values(box2.units).reduce((a, n2) => a + n2, 0), pct3 = Math.floor((box2.ratio || 0) * 100);
+      const sum3 = `<div style="text-align:center;margin:4px 0 2px;"><b style="font-size:20px;color:#000;">${fmt(total)}</b> <span style="color:${TIP_COLORS.mute};">${kind === "army" ? "units" : "ships"}</span></div>`;
+      const share = box2.full || box2.extra ? "" : bar({ pct: pct3, label: `${pct3}% of a full ${name}`, kind: "warn" });
+      return tip({
+        minWidth: 220,
+        title: box2.full ? `Full ${name}` : box2.extra ? "Outside the full set" : `Incomplete ${name}`,
+        titleSub: escHtml(place2),
+        extraBars: [`<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px 8px;max-width:340px;">${tiles}</div>`, sum3, share]
+      });
+    },
+    // The enemy chip of an island on the world view: each player with their towns there and the town levels.
+    enemyTownsTip(players) {
+      const frames = players.map((p) => frame(escHtml(p.name), p.towns.map((t) => `<div style="display:flex;justify-content:space-between;gap:14px;"><span>${escHtml(t.name)}</span><b style="color:#000;">${t.level ? fmt(t.level) : ""}</b></div>`).join("")));
+      return tip({ minWidth: 200, title: "Enemy towns here", extraBars: frames });
+    },
     fullForceTip(kind, index, cityId, away) {
       const force = FULL_FORCES[kind];
       const city = away ? null : town(cityId), set = fullSet(tnt.settings.get(force.setting), force.defaults), box2 = away ? away.box : forceBoxes(city?.[kind], set)[index];

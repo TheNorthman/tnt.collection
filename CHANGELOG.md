@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Army and navy buttons have their own tooltip (3.7.0-dev.12)
+- Hovering an army or navy button (world view and island view) shows a TNT tooltip instead of the browser's black text box: a picture and a big number for each unit type, what is missing from a full set in red, and the total at the bottom.
+- The enemy chip on the world view has the same kind of tooltip: each player with their towns and town levels.
+
 ### Island donation bars count you once (3.7.0-dev.11)
 - Intelligence Center, island frames: your own donations were drawn twice in each bar (the green part, and again as the first other player), so "me 34%" covered only about a quarter of the bar. The green part is now exactly your share. A player who is no longer in the mine's list counts in the beige rest.
 - You are no longer listed among an island's weak donors, or among its top donors in *Copy as text* (your own figure is already there).
