@@ -53,6 +53,10 @@ export function labelRects(doc = document) {
     return out;
 }
 
+// the game writes an inactive player's town as "Name (i)" (seen); that mark is not part of the name
+const mark = (t) => / \([a-z]\)$/i.exec(t)?.[0] || '';
+export const bareName = (t) => t.slice(0, t.length - mark(t).length);
+
 // the text node that shows a town's name: inside its spot, else in the game's title element (js_cityLocation<i>TitleText, assumed)
 function nameNode(doc, el, i, name) {
     for (const root of [el, doc.getElementById(`js_cityLocation${i}TitleText`)]) {
@@ -61,7 +65,7 @@ function nameNode(doc, el, i, name) {
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
             if (n.parentElement.closest('.tnt_world')) continue;
             const t = n.nodeValue.trim();
-            if (t === name || t.endsWith(` - ${name}`)) return n;
+            if (t === name || bareName(t) === name || bareName(t).endsWith(` - ${name}`)) return n;
         }
     }
     return null;
@@ -102,7 +106,8 @@ export function labelTowns(look, doc = document, cities = screenCities()) {
         const el = c && Number(c.id) > 0 ? doc.getElementById(`cityLocation${i}`) : null;
         const node = el && c.name ? nameNode(doc, el, i, String(c.name)) : null;
         if (!node) return;
-        const want = look(c), text = want?.owner ? `${want.owner} - ${c.name}` : String(c.name), label = node.parentElement;
+        const shown = node.nodeValue.trim(), away = shown === String(c.name) ? '' : mark(shown);
+        const want = look(c), text = (want?.owner ? `${want.owner} - ${c.name}` : String(c.name)) + away, label = node.parentElement;
         const banner = label.closest('[id$="TitleScroll"]') || (label.parentElement !== el ? label.parentElement : label);
         if (node.nodeValue.trim() !== text) {
             banner.style.marginLeft = '';

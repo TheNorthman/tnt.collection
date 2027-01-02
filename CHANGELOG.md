@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Inactive players' towns get their chip (3.6.0-dev.129)
+- The island view writes such a town as "Name (i)", which the chip labels and player names did not recognise. The "(i)" stays on the label.
+- The green dot is also shown for a town the game says we may look into (a spy there).
+
 ### Units on their way show in the Abroad rows (3.6.0-dev.128)
 - Army and Navy tables: units you have sent to a town abroad are written as a green "+N" in its row. Before, they were at most a brown bar without a number.
 

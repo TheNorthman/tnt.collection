@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.128
+// @version      3.6.0-dev.129
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2733,9 +2733,9 @@
       slots = c.u;
       res = c.r;
     }
-    const mark = c.v === 2 ? "u" : "s";
+    const mark2 = c.v === 2 ? "u" : "s";
     let i = 0;
-    const side3 = (sk, r) => ({ res: r, loc: sk.loc.map((l) => l.map((it, n2) => n2 > 0 && it === mark ? slots[i++] : it)) });
+    const side3 = (sk, r) => ({ res: r, loc: sk.loc.map((l) => l.map((it, n2) => n2 > 0 && it === mark2 ? slots[i++] : it)) });
     const a = side3(lay.a, res[0]), d = side3(lay.d, res[1]);
     return { v: 1, bf: lay.bf, k: lay.k, uc: lay.uc, fc: lay.fc, a, d };
   }
@@ -7469,7 +7469,7 @@
     (tnt.ikariam.get.city.list() || []).filter((c) => c.own).forEach((c) => {
       if (TRADEGOOD_ICON[c.tradegood]) byName[c.name] = TRADEGOOD_ICON[c.tradegood];
     });
-    const mark = (a) => {
+    const mark2 = (a) => {
       const name = a.textContent.trim();
       const good2 = byName[name] || DEITY_ICON[name];
       if (!good2 || a.querySelector(".tntCityIcon")) return;
@@ -7480,9 +7480,9 @@
       a.insertBefore(img, a.firstChild);
     };
     root.querySelectorAll(".select_container").forEach((box2) => {
-      box2.querySelectorAll(".dropDownButton a").forEach(mark);
+      box2.querySelectorAll(".dropDownButton a").forEach(mark2);
       const list = box2.id ? document.getElementById(`dropDown_${box2.id}`) : null;
-      if (list) list.querySelectorAll("li a").forEach(mark);
+      if (list) list.querySelectorAll("li a").forEach(mark2);
     });
   }
   function watchShrine() {
@@ -14459,20 +14459,20 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const note = document.createElement("div");
     note.style.marginTop = "6px";
     body.appendChild(note);
-    const mark = (o, state3) => {
+    const mark2 = (o, state3) => {
       const tr = body.querySelector(`tr[data-town="${o.id}"]`);
       if (tr) tr.style.background = ROW_COLOR[state3] || "";
     };
     for (const o of orders) {
-      mark(o, "busy");
+      mark2(o, "busy");
       const r = await tnt.ikariam.do.training.order({ cityId: o.id, position: o.position, kind, units: o.units });
       if (!r.ok) {
-        mark(o, "failed");
+        mark2(o, "failed");
         note.style.color = "#a02818";
         note.textContent = `${cityName(o.id)}: not ordered${r.text ? ` (${r.text})` : ""}. Stopped here.`;
         break;
       }
-      mark(o, "ok");
+      mark2(o, "ok");
       bookOrder(kind, o);
     }
     try {
@@ -14766,21 +14766,21 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const note = document.createElement("div");
     note.style.marginTop = "6px";
     body.appendChild(note);
-    const mark = (id, state3) => {
+    const mark2 = (id, state3) => {
       const tr = body.querySelector(`tr[data-town="${id}"]`);
       if (tr) tr.style.background = ROW_COLOR2[state3];
     };
     for (const o of orders) {
       if (!d.isConnected) break;
-      mark(o.id, "busy");
+      mark2(o.id, "busy");
       const r = await tnt.ikariam.do.wine.set({ cityId: o.id, townHallPosition: o.townHallPosition, tavernPosition: o.tavernPosition, level: o.plan.level });
       if (!r.ok) {
-        mark(o.id, "failed");
+        mark2(o.id, "failed");
         note.style.color = "#a02818";
         note.textContent = `${cityName2(o.id)}: not set${r.text ? ` (${r.text})` : ""}. Stopped here.`;
         break;
       }
-      mark(o.id, "ok");
+      mark2(o.id, "ok");
     }
     redraw2();
   }
@@ -16652,6 +16652,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
     return out;
   }
+  var mark = (t) => / \([a-z]\)$/i.exec(t)?.[0] || "";
+  var bareName = (t) => t.slice(0, t.length - mark(t).length);
   function nameNode(doc, el, i, name) {
     for (const root of [el, doc.getElementById(`js_cityLocation${i}TitleText`)]) {
       if (!root) continue;
@@ -16663,7 +16665,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       for (let n2 = walker.nextNode(); n2; n2 = walker.nextNode()) {
         if (n2.parentElement.closest(".tnt_world")) continue;
         const t = n2.nodeValue.trim();
-        if (t === name || t.endsWith(` - ${name}`)) return n2;
+        if (t === name || bareName(t) === name || bareName(t).endsWith(` - ${name}`)) return n2;
       }
     }
     return null;
@@ -16701,7 +16703,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const el = c && Number(c.id) > 0 ? doc.getElementById(`cityLocation${i}`) : null;
       const node = el && c.name ? nameNode(doc, el, i, String(c.name)) : null;
       if (!node) return;
-      const want = look(c), text3 = want?.owner ? `${want.owner} - ${c.name}` : String(c.name), label = node.parentElement;
+      const shown = node.nodeValue.trim(), away = shown === String(c.name) ? "" : mark(shown);
+      const want = look(c), text3 = (want?.owner ? `${want.owner} - ${c.name}` : String(c.name)) + away, label = node.parentElement;
       const banner = label.closest('[id$="TitleScroll"]') || (label.parentElement !== el ? label.parentElement : label);
       if (node.nodeValue.trim() !== text3) {
         banner.style.marginLeft = "";
@@ -16950,7 +16953,7 @@ ${towns3}`).join("\n");
       const color2 = owner && rec?.state === "enemy" ? STATE_STYLE.enemy.c : null;
       if (!chips) return owner ? { owner, color: color2 } : null;
       const st = mine ? OWN : STATE_STYLE[rec?.state] || STATE_STYLE["?"];
-      return { owner, color: color2, chip: { c: st.c, bg: st.bg, dot: mine || open.has(Number(c.id)) } };
+      return { owner, color: color2, chip: { c: st.c, bg: st.bg, dot: mine || open.has(Number(c.id)) || Number(c.viewAble) > 0 } };
     });
   }
   function drawIsland() {
@@ -16981,7 +16984,7 @@ ${towns3}`).join("\n");
   function place(box2, el, name, labels) {
     const spot = el.getBoundingClientRect(), size = box2.getBoundingClientRect(), w = size.width, h = size.height;
     const mid = spot.left + spot.width / 2;
-    const own = labels.filter((l) => l.text === name || l.text.endsWith(` - ${name}`)).sort((a, b) => Math.hypot((a.left + a.right) / 2 - mid, a.top - spot.bottom) - Math.hypot((b.left + b.right) / 2 - mid, b.top - spot.bottom))[0] || { left: spot.left, right: spot.right, top: spot.bottom - 10, bottom: spot.bottom };
+    const own = labels.filter((l) => l.text === name || bareName(l.text) === name || bareName(l.text).endsWith(` - ${name}`)).sort((a, b) => Math.hypot((a.left + a.right) / 2 - mid, a.top - spot.bottom) - Math.hypot((b.left + b.right) / 2 - mid, b.top - spot.bottom))[0] || { left: spot.left, right: spot.right, top: spot.bottom - 10, bottom: spot.bottom };
     const cx = (own.left + own.right) / 2;
     const at = freeSpot({ w, h }, [
       { x: cx - w / 2, y: own.bottom + 1 },
@@ -18930,26 +18933,26 @@ ${towns3}`).join("\n");
       if (f.troops) {
         const box3 = (inner, text5, title2) => `<span title="${title2}" style="position:relative;display:block;margin-left:14px;min-width:${TRACK_W}px;text-align:right;">${inner}<span style="position:relative;padding-right:3px;">${text5}</span></span>`;
         const seg2 = (c, l, w, extra = "") => w > 0 ? `<span style="position:absolute;left:${l}%;width:${w}%;top:1px;bottom:1px;background:${c};${extra}"></span>` : "";
-        const mark = (p) => `<span style="position:absolute;left:${p}%;top:0;bottom:0;width:2px;margin-left:${p >= 100 ? -2 : p <= 0 ? 0 : -1}px;background:#000;"></span>`;
+        const mark2 = (p) => `<span style="position:absolute;left:${p}%;top:0;bottom:0;width:2px;margin-left:${p >= 100 ? -2 : p <= 0 ? 0 : -1}px;background:#000;"></span>`;
         const left = formatDuration(Math.max(0, f.arriveAt - t) / 1e3);
         if (f.loading) {
           const loadEnd = f.loadEndsAt || f.arriveAt, journey = Math.max(0, f.arriveAt - loadEnd), from = Math.min(f.firstSeen || t, t), total3 = Math.max(1, loadEnd - from + journey);
           const text5 = bold(journey > 0 ? `${f.journeyEst ? "\u2248" : "~"}${left}` : `after loading ~${formatDuration(Math.max(0, loadEnd - t) / 1e3)}`, TIP_COLORS.blue);
           const redW2 = (loadEnd - from) / total3 * 100, p = Math.max(0, Math.min(100, (t - from) / total3 * 100));
-          return box3(seg2("#ea6b62", 0, redW2) + seg2("#7cc47c", redW2, 100 - redW2, journey > 0 ? "" : "opacity:.25;") + mark(p), text5, `loading until ${new Date(loadEnd).toTimeString().slice(0, 5)}${journey > 0 ? `, then ${f.journeyEst ? "about " : ""}${formatDuration(journey / 1e3)} at sea${f.journeyEst ? " (ESTIMATE from the distance and earlier trips, this route was never timed)" : ""}` : ", journey time of this route not learned yet"}`);
+          return box3(seg2("#ea6b62", 0, redW2) + seg2("#7cc47c", redW2, 100 - redW2, journey > 0 ? "" : "opacity:.25;") + mark2(p), text5, `loading until ${new Date(loadEnd).toTimeString().slice(0, 5)}${journey > 0 ? `, then ${f.journeyEst ? "about " : ""}${formatDuration(journey / 1e3)} at sea${f.journeyEst ? " (ESTIMATE from the distance and earlier trips, this route was never timed)" : ""}` : ", journey time of this route not learned yet"}`);
         }
         const text4 = bold(`~${left}`, TIP_COLORS.blue);
         if (f.startAt && f.arriveAt > f.startAt && f.startEst) {
           const p = Math.max(0, Math.min(1, (t - f.startAt) / (f.arriveAt - f.startAt))) * 100;
-          return box3(seg2("repeating-linear-gradient(135deg,#9fd49f 0 4px,#c9e6c9 4px 8px)", 0, p) + seg2("#e8e2cc", p, 100 - p) + mark(p), bold(`\u2248${left}`, TIP_COLORS.blue), `ESTIMATE: journey about ${formatDuration((f.arriveAt - f.startAt) / 1e3)} from the distance and earlier trips (this route was never timed), ${Math.round(p)}% done`);
+          return box3(seg2("repeating-linear-gradient(135deg,#9fd49f 0 4px,#c9e6c9 4px 8px)", 0, p) + seg2("#e8e2cc", p, 100 - p) + mark2(p), bold(`\u2248${left}`, TIP_COLORS.blue), `ESTIMATE: journey about ${formatDuration((f.arriveAt - f.startAt) / 1e3)} from the distance and earlier trips (this route was never timed), ${Math.round(p)}% done`);
         }
         if (f.startAt && f.arriveAt > f.startAt) {
           const p = Math.max(0, Math.min(1, (t - f.startAt) / (f.arriveAt - f.startAt))) * 100;
-          return box3(seg2("#7cc47c", 0, p) + seg2("#e8e2cc", p, 100 - p) + mark(p), text4, `journey ${formatDuration((f.arriveAt - f.startAt) / 1e3)}, ${Math.round(p)}% done`);
+          return box3(seg2("#7cc47c", 0, p) + seg2("#e8e2cc", p, 100 - p) + mark2(p), text4, `journey ${formatDuration((f.arriveAt - f.startAt) / 1e3)}, ${Math.round(p)}% done`);
         }
         if (f.firstSeen && f.arriveAt > f.firstSeen) {
           const p = Math.max(0, Math.min(1, (t - f.firstSeen) / (f.arriveAt - f.firstSeen))) * 100;
-          return box3(seg2("repeating-linear-gradient(135deg,#9fd49f 0 4px,#c9e6c9 4px 8px)", 0, p) + seg2("#e8e2cc", p, 100 - p) + mark(p), text4, `departure not seen: the bar counts from the first sight (${formatDuration((t - f.firstSeen) / 1e3)} ago), the real trip is longer`);
+          return box3(seg2("repeating-linear-gradient(135deg,#9fd49f 0 4px,#c9e6c9 4px 8px)", 0, p) + seg2("#e8e2cc", p, 100 - p) + mark2(p), text4, `departure not seen: the bar counts from the first sight (${formatDuration((t - f.firstSeen) / 1e3)} ago), the real trip is longer`);
         }
         return text4;
       }

@@ -3,7 +3,7 @@
 // under a name label per town (army and navy in one line). Units move with the game's own "Deploy troops", from own towns and from towns abroad.
 import { tnt } from '../../core/tnt.js';
 import { worldTiles, watchWorld, isWorldView } from '../../ikariam/worldView.js';
-import { islandSpots, labelRects, labelTowns, watchIsland, isIslandView, describeSpots } from '../../ikariam/islandView.js';
+import { islandSpots, labelRects, labelTowns, bareName, watchIsland, isIslandView, describeSpots } from '../../ikariam/islandView.js';
 import { unitCodeOf } from '../../ikariam/troopView.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { abroadTowns } from '../../shared/abroad.js';
@@ -116,7 +116,7 @@ function nameTowns() {
         const color = owner && rec?.state === 'enemy' ? STATE_STYLE.enemy.c : null;
         if (!chips) return owner ? { owner, color } : null;
         const st = mine ? OWN : STATE_STYLE[rec?.state] || STATE_STYLE['?'];
-        return { owner, color, chip: { c: st.c, bg: st.bg, dot: mine || open.has(Number(c.id)) } };
+        return { owner, color, chip: { c: st.c, bg: st.bg, dot: mine || open.has(Number(c.id)) || Number(c.viewAble) > 0 } };   // viewAble: a town we may look into, as with a spy there (assumed)
     });
 }
 
@@ -150,7 +150,7 @@ function drawIsland() {
 function place(box, el, name, labels) {
     const spot = el.getBoundingClientRect(), size = box.getBoundingClientRect(), w = size.width, h = size.height;
     const mid = spot.left + spot.width / 2;
-    const own = labels.filter(l => l.text === name || l.text.endsWith(` - ${name}`)).sort((a, b) => Math.hypot((a.left + a.right) / 2 - mid, a.top - spot.bottom) - Math.hypot((b.left + b.right) / 2 - mid, b.top - spot.bottom))[0]
+    const own = labels.filter(l => l.text === name || bareName(l.text) === name || bareName(l.text).endsWith(` - ${name}`)).sort((a, b) => Math.hypot((a.left + a.right) / 2 - mid, a.top - spot.bottom) - Math.hypot((b.left + b.right) / 2 - mid, b.top - spot.bottom))[0]
         || { left: spot.left, right: spot.right, top: spot.bottom - 10, bottom: spot.bottom };
     const cx = (own.left + own.right) / 2;
     const at = freeSpot({ w, h }, [
