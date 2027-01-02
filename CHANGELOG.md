@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### The script is split in two (3.7.0-dev.24)
+- The dev build is now a library (`dev/tnt.collection.core.dev.js`: core, storage, API) and the script, which loads it with `@require`. Nothing should look or work differently. Each file is under 1 MB. The release build is still one file.
+
 ### Other scripts can read TNT's data (3.7.0-dev.23)
 - New option, off by default: Options > Other scripts. With it on, another userscript can read the same figures TNT shows (`window.tntCollection`, read only, API 1.0). See `docs/plugins.md`.
 

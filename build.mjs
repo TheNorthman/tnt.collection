@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { buildSync } from 'esbuild';
+import { build as esbuildAsync, buildSync } from 'esbuild';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const src = path.join(root, 'src');
@@ -14,6 +14,43 @@ function cssFiles(dir) {
     if (entry.isDirectory()) return cssFiles(file);
     return entry.isFile() && entry.name.endsWith('.css') ? [file] : [];
   });
+}
+
+// Split build (dev builds into dev/ for now): everything under core/, shared/ and ikariam/ goes into a library file the script
+// loads with @require, so each file stays small. The script reaches the library's modules through `tntCoreLib.files`.
+// debug.js and start.js stay in the script: they run after the modules.
+const STAYS = ['core/debug/debug.js', 'core/start/start.js'];
+async function bundleSplit({ mainSource, options, version }) {
+  const rel = (file) => path.relative(src, file).split(path.sep).join('/');
+  const isCore = (r) => /^(core|shared|ikariam)\//.test(r) && !STAYS.includes(r);
+  // which files are library files: every core, shared or ikariam file the whole script uses, and whatever those import
+  const all = buildSync({ ...options, stdin: { contents: mainSource, resolveDir: src, sourcefile: 'main.js' }, metafile: true, absWorkingDir: src }).metafile.inputs;
+  const lib = new Set();
+  const add = (r) => { if (lib.has(r) || STAYS.includes(r) || !all[r]) return; lib.add(r); for (const i of all[r].imports) add(i.path); };
+  Object.keys(all).filter(isCore).forEach(add);
+  // load order as in main.js, then the rest
+  const ordered = [...mainSource.matchAll(/^import '\.\/([^']+)';/gm)].map(m => m[1]).filter(r => lib.has(r));
+  const files = [...lib].sort();
+  const entry = [
+    ...ordered.map(r => `import './${r}';`),
+    ...files.map((r, i) => `import * as m${i} from './${r}';`),
+    `export const version = ${JSON.stringify(version)};`,
+    `export const files = { ${files.map((r, i) => `${JSON.stringify(r)}: m${i}`).join(', ')} };`
+  ].join('\n');
+  const core = buildSync({ ...options, stdin: { contents: entry, resolveDir: src, sourcefile: 'library.js' }, globalName: 'tntCoreLib' });
+  const fromLibrary = {
+    name: 'from-library',
+    setup(b) {
+      b.onResolve({ filter: /^\.\.?\// }, (a) => { const r = rel(path.resolve(a.resolveDir, a.path)); return lib.has(r) ? { path: r, namespace: 'tnt-lib' } : undefined; });
+      b.onLoad({ filter: /.*/, namespace: 'tnt-lib' }, (a) => ({ contents: `module.exports = tntCoreLib.files[${JSON.stringify(a.path)}];`, loader: 'js' }));
+    }
+  };
+  const main = await esbuildAsync({ ...options, stdin: { contents: mainSource, resolveDir: src, sourcefile: 'main.js' }, plugins: [fromLibrary] });
+  // a library of another version (a stale download) would break in odd ways: say so and do nothing
+  const guarded = `if (typeof tntCoreLib !== 'undefined' && tntCoreLib.version === ${JSON.stringify(version)}) {\n${main.outputFiles[0].text}} else {\n`
+    + `  const note = document.createElement('div');\n  note.textContent = 'TNT Collection: its library file did not match. Reinstall the script in a few minutes.';\n`
+    + `  note.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:999999;background:#fdf7dd;border:2px solid #542c0f;padding:6px 10px;font:12px Arial;color:#000';\n  document.body.appendChild(note);\n}\n`;
+  return { core: core.outputFiles[0].text, main: guarded };
 }
 
 function gitBranch() {
@@ -54,6 +91,9 @@ export function build({ mode = 'dev', outDir = process.env.OUT_DIR || path.join(
     if (!Array.isArray(values)) throw new TypeError(`Expected userscript.${key} to be an array`);
     return values.flatMap(item => String(item).split(/\s+/).filter(Boolean).map(part => `// @${key.padEnd(13)}${part}`));
   };
+  const split = mode === 'dev' && path.basename(path.resolve(outDir)) === 'dev';
+  const coreName = 'tnt.collection.core.dev.js';
+  const coreUrl = `https://raw.githubusercontent.com/TheNorthman/tnt.collection/${branch}/dev/${coreName}?v=${version}`;   // a new address per build, so it is fetched again
   const header = [
     '// ==UserScript==',
     `// @name         ${name}`,
@@ -65,6 +105,7 @@ export function build({ mode = 'dev', outDir = process.env.OUT_DIR || path.join(
     ...entries('include', pkg.userscript?.include),
     ...entries('exclude', pkg.userscript?.exclude),
     ...entries('require', pkg.userscript?.require),
+    ...(split ? entries('require', [coreUrl]) : []),
     ...entries('grant', pkg.userscript?.grant),
     ...entries('connect', pkg.userscript?.connect),
     `// @downloadURL  ${downloadUrl}`,
@@ -78,20 +119,29 @@ export function build({ mode = 'dev', outDir = process.env.OUT_DIR || path.join(
 
   let mainSource = fs.readFileSync(path.join(src, 'main.js'), 'utf8');
   if (!debugLog) mainSource = mainSource.replace(/^import '\.\/core\/debug\/debug\.js';\r?\n/m, '');
-  const result = buildSync({
+  const options = {
     // esbuild keeps `if (false)` bodies when not minifying, so release builds leave the debug log import out of the entry itself
-    stdin: { contents: mainSource, resolveDir: src, sourcefile: 'main.js' }, bundle: true, format: 'iife', target: 'es2020',
+    bundle: true, format: 'iife', target: 'es2020',
     legalComments: 'none', logLevel: 'warning', write: false,
     // The TNT debug log (panel, bar, options) is a developer tool: compiled in for dev builds only, dropped from release builds
     define: { __TNT_DEBUG__: String(debugLog) },
-  });
+  };
   const css = cssFiles(src).filter(file => debugLog || !file.includes(`${path.sep}debug${path.sep}`)).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
     .map(file => '\n' + fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n').replace(/\n+$/, ''))
     .join('').replace(/\n+$/, '').replace(/\\/g, '\\\\').replace(/`/g, '\\`');
   const outFile = path.join(outDir, 'tnt.collection.user.js');
-  fs.writeFileSync(outFile, header + '\n' + result.outputFiles[0].text + `GM_addStyle(\`${css}\`);\n`);
-  if (!quiet) console.log(`Built ${outFile} (${mode}) version ${version}`);
-  return outFile;
+  const write = (code) => {
+    fs.writeFileSync(outFile, header + '\n' + code + `GM_addStyle(\`${css}\`);\n`);
+    if (!quiet) console.log(`Built ${outFile} (${mode}) version ${version}`);
+    return outFile;
+  };
+  if (!split) return write(buildSync({ ...options, stdin: { contents: mainSource, resolveDir: src, sourcefile: 'main.js' } }).outputFiles[0].text);
+  return bundleSplit({ mainSource, options, version }).then(({ core, main }) => {
+    const coreFile = path.join(outDir, coreName);
+    fs.writeFileSync(coreFile, `// TNT Collection core library ${version} (MIT, https://github.com/TheNorthman/tnt.collection). Loaded by the script with @require.\n${core}`);
+    if (!quiet) console.log(`Built ${coreFile}`);
+    return write(main);
+  });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
