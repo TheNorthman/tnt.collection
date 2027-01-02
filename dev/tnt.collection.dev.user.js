@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.12
+// @version      3.7.0-dev.13
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -17434,6 +17434,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     return forcesByIsland({ own: towns(), abroad, codeOf: unitCodeOf });
   }
   var unitName = (kind, code) => (kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find((u) => u.code === code)?.name || code;
+  var townOf = (s) => ({ name: s.name, producedTradegood: goodOfTownId(tnt.data.storage, { id: s.townId }) });
   var boxesOf = (kind, stack) => forceBoxes(stack.units, setOf(kind));
   var unitTotal = (units) => Object.values(units).reduce((a, n2) => a + n2, 0);
   function button(key2, kind, stack, stackAt, box2, index) {
@@ -17448,7 +17449,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     b.setAttribute("aria-label", `${place2}: ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join(", ")}`);
     b.style.cssText = `position:relative;box-sizing:border-box;width:26px;height:26px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(box2)};`;
     b.innerHTML = `<span style="position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font:bold 10px Arial,sans-serif;color:#000;background:#fdf7dd;border:1px solid #542c0f;border-radius:3px;padding:0 2px;white-space:nowrap;pointer-events:none">${unitTotal(box2.units).toLocaleString()}</span>`;
-    tnt.tooltip.bindToElement($(b), () => drag2 ? "" : tnt.tooltip.badgeTip(kind, box2, place2), true);
+    tnt.tooltip.bindToElement($(b), () => drag2 ? "" : tnt.tooltip.badgeTip(kind, box2, townOf(stack), !stack.own), true);
     return b;
   }
   function removeBox(box2) {
@@ -19345,6 +19346,25 @@ ${towns3}`).join("\n");
 
   // src/modules/tooltip/cellTips.js
   var escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  function unitListTip({ kind, place: place2, box: box2, topLines, note }) {
+    const defs = kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS, missing = box2.missing || {};
+    const rows2 = defs.map((u) => ({ u, n: parseInt(box2.units[u.code]) || 0, miss: missing[u.code] || 0 })).filter((r) => r.n > 0 || r.miss > 0).sort((a, b) => b.n - a.n);
+    const total = rows2.reduce((a, r) => a + r.n, 0), types = rows2.filter((r) => r.n > 0), short = rows2.some((r) => r.miss > 0);
+    const segs = types.map((r, i) => ({ n: r.n, color: color(i, types.length), title: `${r.u.name} ${fmt(r.n)}` }));
+    const tbl = tnt.tooltip.legendTable(["", "Count", short ? "Missing" : "Share"], rows2.map((r) => ({ sw: null, cells: [`${spriteIcon(r.u)}${r.u.name}`, bold(fmt(r.n)), short ? r.miss ? bold(fmt(r.miss), TIP_COLORS.red) : "" : `${Math.round(r.n / total * 100)}%`] })));
+    const name = kind === "army" ? "army" : "navy";
+    const state3 = box2.full ? `full ${name}` : box2.extra ? "outside the full set" : box2.ratio !== void 0 ? `${Math.floor(box2.ratio * 100)}% of a full ${name}` : "";
+    return tip({
+      minWidth: 240,
+      title: `${kind === "army" ? "Army" : "Navy"} \xB7 ${place2}`,
+      titleSub: state3,
+      tag: fmt(total),
+      topLines,
+      extraBars: [segBar({ segs, label: `${types.length} type${types.length === 1 ? "" : "s"}`, right: fmt(total) })],
+      chipLines: [totalChips(groupTotals(box2.units), kind), [tbl]],
+      notes: note ? [note] : []
+    });
+  }
   var RES_INDEX2 = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
   var RES_NAME2 = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
   var GREEN = "#7cc47c";
@@ -20007,10 +20027,8 @@ ${towns3}`).join("\n");
       const total = rows2.reduce((a, r) => a + r.n, 0) || (navy ? city.navy : city.militaryUnits);
       const name = navy ? "Navy" : "Army";
       if (!rows2.length) return tip({ title: `${name} \xB7 ${cityLabel(city, cityId)}`, tag: Number.isFinite(total) ? fmt(total) : "", notes: [Number.isFinite(total) ? "Units by type show after the troops view was seen." : "Troops not seen in this town yet."] });
-      const segs = rows2.map((r, i) => ({ n: r.n, color: color(i, rows2.length), title: `${r.u.name} ${fmt(r.n)}` }));
-      const tbl = tnt.tooltip.legendTable(["", "Count", "Share"], rows2.map((r) => ({ sw: null, cells: [`${spriteIcon(r.u)}${r.u.name}`, bold(fmt(r.n)), `${Math.round(r.n / total * 100)}%`] })));
       const prod = productionBlock(cityId, navy ? "fleet" : "army");
-      return tip({ minWidth: 240, title: `${name} \xB7 ${cityLabel(city, cityId)}`, tag: fmt(total), topLines: prod ? [[prod.html]] : void 0, extraBars: [segBar({ segs, label: `${rows2.length} types`, right: fmt(total) })], chipLines: [totalChips(groupTotals(counts), navy ? "fleet" : "army"), [tbl]] });
+      return unitListTip({ kind: navy ? "fleet" : "army", place: cityLabel(city, cityId), box: { units: counts }, topLines: prod ? [[prod.html]] : void 0 });
     },
     // Header icon of a unit / ship column: the help page's stats (base values) and weapons.
     unitTip(code) {
@@ -20103,24 +20121,11 @@ ${towns3}`).join("\n");
     },
     // One Big Full Army / Navy handle: what it holds and what is missing.
     // away: a handle of units standing in a foreign town ({ box, home, town } from abroadList)
-    // An army / navy button on the world and island views: a picture and a big number per unit type, missing ones in red, the total
-    // at the bottom (tooltips open above the mouse). place: the town's name, " (abroad)" included.
-    badgeTip(kind, box2, place2) {
-      const defs = kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS, name = kind === "army" ? "army" : "navy";
-      const set = box2.extra ? box2.units : { ...box2.units, ...Object.fromEntries(Object.keys(box2.missing || {}).map((c) => [c, box2.units[c] || 0])) };
-      const tiles = defs.filter((u) => u.code in set).map((u) => {
-        const n2 = box2.units[u.code] || 0, miss = (box2.missing || {})[u.code] || 0;
-        return `<div style="min-width:52px;text-align:center;"><div style="height:36px;${n2 ? "" : "opacity:.35;"}">${spriteIcon(u, 36).replace("margin-right:5px;", "")}</div><div style="font-size:16px;font-weight:bold;color:#000;line-height:1.2;">${fmt(n2)}</div>${miss ? `<div style="font-size:11px;font-weight:bold;color:${TIP_COLORS.red};line-height:1.1;">-${fmt(miss)}</div>` : ""}<div style="font-size:9.5px;color:${TIP_COLORS.mute};line-height:1.2;max-width:64px;">${u.name}</div></div>`;
-      }).join("");
-      const total = Object.values(box2.units).reduce((a, n2) => a + n2, 0), pct3 = Math.floor((box2.ratio || 0) * 100);
-      const sum3 = `<div style="text-align:center;margin:4px 0 2px;"><b style="font-size:20px;color:#000;">${fmt(total)}</b> <span style="color:${TIP_COLORS.mute};">${kind === "army" ? "units" : "ships"}</span></div>`;
-      const share = box2.full || box2.extra ? "" : bar({ pct: pct3, label: `${pct3}% of a full ${name}`, kind: "warn" });
-      return tip({
-        minWidth: 220,
-        title: box2.full ? `Full ${name}` : box2.extra ? "Outside the full set" : `Incomplete ${name}`,
-        titleSub: escHtml(place2),
-        extraBars: [`<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px 8px;max-width:340px;">${tiles}</div>`, sum3, share]
-      });
+    // An army / navy button on the world and island views: the layout of the table's Army / Navy tooltips (unitListTip).
+    // town: { name, producedTradegood }, away: the units stand abroad
+    badgeTip(kind, box2, town2, away = false) {
+      const label = cityLabel({ ...town2, name: escHtml(town2.name) });
+      return unitListTip({ kind, place: away ? `${label} (abroad)` : label, box: box2 });
     },
     // The enemy chip of an island on the world view: each player with their towns there and the town levels.
     enemyTownsTip(players) {
@@ -20131,31 +20136,9 @@ ${towns3}`).join("\n");
       const force = FULL_FORCES[kind];
       const city = away ? null : town(cityId), set = fullSet(tnt.settings.get(force.setting), force.defaults), box2 = away ? away.box : forceBoxes(city?.[kind], set)[index];
       if (!box2) return null;
-      const title = `${force.name} \xB7 ${away ? `${String(away.town).replace(/</g, "&lt;")} (from ${String(away.homes).replace(/</g, "&lt;")})` : cityLabel(city, cityId)}`;
-      const defs = kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
-      if (box2.extra) {
-        const left = defs.filter((u) => box2.units[u.code]).map((u) => ({ sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(box2.units[u.code]))] }));
-        return tip({
-          minWidth: 220,
-          title,
-          tag: "left over",
-          tagKind: "bad",
-          chipLines: [[tnt.tooltip.legendTable(["Unit", "Here"], left)]],
-          notes: [`These fit in no full ${kind === "army" ? "army" : "navy"}. Drag the handle to another town to send them.`]
-        });
-      }
-      const rows2 = Object.entries(set).map(([code, need2]) => {
-        const u = defs.find((x) => x.code === code), n2 = box2.units[code] || 0;
-        return { sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(n2)), n2 < need2 ? bold(fmt(need2 - n2), TIP_COLORS.red) : ""] };
-      });
-      return tip({
-        minWidth: 220,
-        title,
-        tag: box2.full ? "complete" : `${Math.floor(box2.ratio * 100)}%`,
-        tagKind: box2.full ? "good" : "bad",
-        chipLines: [[tnt.tooltip.legendTable(["Unit", "Here", box2.full ? "" : "Missing"], rows2)]],
-        notes: [`Drag the handle to another town to send ${box2.full ? kind === "army" ? "this army" : "this navy" : "these units"}.`]
-      });
+      const place2 = away ? `${escHtml(away.town)} (from ${escHtml(away.homes)})` : cityLabel(city, cityId);
+      const name = kind === "army" ? "army" : "navy";
+      return unitListTip({ kind, place: place2, box: box2, note: box2.extra ? `These fit in no full ${name}. Drag the handle to another town to send them.` : `Drag the handle to another town to send ${box2.full ? `this ${name}` : "these units"}.` });
     },
     // A unit, total or damage cell of an Abroad row where the town has its own garrison: a duel, ours against theirs.
     // what: a unit code, 'total' or 'damage'

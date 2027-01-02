@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### One tooltip layout for units and ships (3.7.0-dev.13)
+- The army and navy buttons on the world and island views, and the big handles on the Army and Navy tables, now look like the tables' Army and Navy tooltips: total in the header, a bar split by type, hit points, damage, upkeep and inhabitants, then a row per type with its picture, count and share (or what is missing from a full set).
+
 ### Army and navy buttons have their own tooltip (3.7.0-dev.12)
 - Hovering an army or navy button (world view and island view) shows a TNT tooltip instead of the browser's black text box: a picture and a big number for each unit type, what is missing from a full set in red, and the total at the bottom.
 - The enemy chip on the world view has the same kind of tooltip: each player with their towns and town levels.

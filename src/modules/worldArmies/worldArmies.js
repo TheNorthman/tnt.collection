@@ -7,6 +7,7 @@ import { worldTiles, watchWorld, isWorldView } from '../../ikariam/worldView.js'
 import { islandSpots, labelRects, labelTowns, bareName, watchIsland, isIslandView, describeSpots, describeWonder, liftOverWonder, nearestSpot } from '../../ikariam/islandView.js';
 import { unitCodeOf } from '../../ikariam/troopView.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
+import { goodOfTownId } from '../../shared/townGood.js';
 import { abroadTowns } from '../../shared/abroad.js';
 import { forcesByIsland, freeSpot, enemiesByIsland } from '../../shared/armyMap.js';
 import { STATE_STYLE, findRecord } from '../../shared/playerTrack.js';
@@ -33,6 +34,9 @@ function gather() {
 const unitName = (kind, code) => (kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find(u => u.code === code)?.name || code;
 const about = (s) => `${s.name}${s.own ? '' : ' (abroad)'}: ${Object.entries(s.units).map(([c, n]) => `${n} ${unitName(s.kind, c)}`).join(', ')}`;
 
+// the town of a stack with its luxury good, for the picture in front of its name
+const townOf = (s) => ({ name: s.name, producedTradegood: goodOfTownId(tnt.data.storage, { id: s.townId }) });
+
 // one button per handle of the tables: every full army / navy, the incomplete one and the units outside the set, town by town
 const boxesOf = (kind, stack) => forceBoxes(stack.units, setOf(kind));
 const unitTotal = (units) => Object.values(units).reduce((a, n) => a + n, 0);
@@ -47,7 +51,7 @@ function button(key, kind, stack, stackAt, box, index) {
     b.style.cssText = `position:relative;box-sizing:border-box;width:26px;height:26px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${PICTURE[kind]},${boxColor(box)};`;
     b.innerHTML = `<span style="position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font:bold 10px Arial,sans-serif;color:#000;background:#fdf7dd;border:1px solid #542c0f;border-radius:3px;padding:0 2px;white-space:nowrap;pointer-events:none">${unitTotal(box.units).toLocaleString()}</span>`;
     // TNT's own tooltip, built when hovered; none while a button is being dragged
-    tnt.tooltip.bindToElement($(b), () => (drag ? '' : tnt.tooltip.badgeTip(kind, box, place)), true);
+    tnt.tooltip.bindToElement($(b), () => (drag ? '' : tnt.tooltip.badgeTip(kind, box, townOf(stack), !stack.own)), true);
     return b;
 }
 

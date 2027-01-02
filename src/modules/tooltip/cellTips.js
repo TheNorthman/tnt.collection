@@ -28,6 +28,22 @@ import { comparedTown, abroadBox } from '../resourceOverview/abroadList.js';
 
 const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
+// The one layout of a list of units or ships: total in the header, a bar split by type, what the group adds up to, then a row per
+// type. box: { units: { code: n }, missing?, full?, extra?, ratio? } (a handle of the tables or a button on the views; a town's whole
+// army or navy has only units). A box with missing units lists what is missing instead of each type's share.
+function unitListTip({ kind, place, box, topLines, note }) {
+    const defs = kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS, missing = box.missing || {};
+    const rows = defs.map(u => ({ u, n: parseInt(box.units[u.code]) || 0, miss: missing[u.code] || 0 })).filter(r => r.n > 0 || r.miss > 0).sort((a, b) => b.n - a.n);
+    const total = rows.reduce((a, r) => a + r.n, 0), types = rows.filter(r => r.n > 0), short = rows.some(r => r.miss > 0);
+    const segs = types.map((r, i) => ({ n: r.n, color: color(i, types.length), title: `${r.u.name} ${fmt(r.n)}` }));
+    const tbl = tnt.tooltip.legendTable(['', 'Count', short ? 'Missing' : 'Share'], rows.map(r => ({ sw: null, cells: [`${spriteIcon(r.u)}${r.u.name}`, bold(fmt(r.n)), short ? (r.miss ? bold(fmt(r.miss), TIP_COLORS.red) : '') : `${Math.round(r.n / total * 100)}%`] })));
+    const name = kind === 'army' ? 'army' : 'navy';
+    const state = box.full ? `full ${name}` : box.extra ? 'outside the full set' : box.ratio !== undefined ? `${Math.floor(box.ratio * 100)}% of a full ${name}` : '';
+    return tip({ minWidth: 240, title: `${kind === 'army' ? 'Army' : 'Navy'} · ${place}`, titleSub: state, tag: fmt(total), topLines,
+        extraBars: [segBar({ segs, label: `${types.length} type${types.length === 1 ? '' : 's'}`, right: fmt(total) })],
+        chipLines: [totalChips(groupTotals(box.units), kind), [tbl]], notes: note ? [note] : [] });
+}
+
 // Wine runway bar (full = 14 days; red under 1 day, orange 1 to 7, green over 7), shared by the resource and the town tooltip
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
 const RES_NAME = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
@@ -695,10 +711,8 @@ Object.assign(tnt.tooltip, {
         const total = rows.reduce((a, r) => a + r.n, 0) || (navy ? city.navy : city.militaryUnits);
         const name = navy ? 'Navy' : 'Army';
         if (!rows.length) return tip({ title: `${name} · ${cityLabel(city, cityId)}`, tag: Number.isFinite(total) ? fmt(total) : '', notes: [Number.isFinite(total) ? 'Units by type show after the troops view was seen.' : 'Troops not seen in this town yet.'] });
-        const segs = rows.map((r, i) => ({ n: r.n, color: color(i, rows.length), title: `${r.u.name} ${fmt(r.n)}` }));
-        const tbl = tnt.tooltip.legendTable(['', 'Count', 'Share'], rows.map(r => ({ sw: null, cells: [`${spriteIcon(r.u)}${r.u.name}`, bold(fmt(r.n)), `${Math.round(r.n / total * 100)}%`] })));
         const prod = productionBlock(cityId, navy ? 'fleet' : 'army');
-        return tip({ minWidth: 240, title: `${name} · ${cityLabel(city, cityId)}`, tag: fmt(total), topLines: prod ? [[prod.html]] : undefined, extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [totalChips(groupTotals(counts), navy ? 'fleet' : 'army'), [tbl]] });
+        return unitListTip({ kind: navy ? 'fleet' : 'army', place: cityLabel(city, cityId), box: { units: counts }, topLines: prod ? [[prod.html]] : undefined });
     },
 
     // Header icon of a unit / ship column: the help page's stats (base values) and weapons.
@@ -782,20 +796,11 @@ Object.assign(tnt.tooltip, {
 
     // One Big Full Army / Navy handle: what it holds and what is missing.
     // away: a handle of units standing in a foreign town ({ box, home, town } from abroadList)
-    // An army / navy button on the world and island views: a picture and a big number per unit type, missing ones in red, the total
-    // at the bottom (tooltips open above the mouse). place: the town's name, " (abroad)" included.
-    badgeTip(kind, box, place) {
-        const defs = kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS, name = kind === 'army' ? 'army' : 'navy';
-        const set = box.extra ? box.units : { ...box.units, ...Object.fromEntries(Object.keys(box.missing || {}).map(c => [c, box.units[c] || 0])) };
-        const tiles = defs.filter(u => u.code in set).map(u => {
-            const n = box.units[u.code] || 0, miss = (box.missing || {})[u.code] || 0;
-            return `<div style="min-width:52px;text-align:center;"><div style="height:36px;${n ? '' : 'opacity:.35;'}">${spriteIcon(u, 36).replace('margin-right:5px;', '')}</div><div style="font-size:16px;font-weight:bold;color:#000;line-height:1.2;">${fmt(n)}</div>${miss ? `<div style="font-size:11px;font-weight:bold;color:${TIP_COLORS.red};line-height:1.1;">-${fmt(miss)}</div>` : ''}<div style="font-size:9.5px;color:${TIP_COLORS.mute};line-height:1.2;max-width:64px;">${u.name}</div></div>`;
-        }).join('');
-        const total = Object.values(box.units).reduce((a, n) => a + n, 0), pct = Math.floor((box.ratio || 0) * 100);
-        const sum = `<div style="text-align:center;margin:4px 0 2px;"><b style="font-size:20px;color:#000;">${fmt(total)}</b> <span style="color:${TIP_COLORS.mute};">${kind === 'army' ? 'units' : 'ships'}</span></div>`;
-        const share = box.full || box.extra ? '' : bar({ pct, label: `${pct}% of a full ${name}`, kind: 'warn' });
-        return tip({ minWidth: 220, title: box.full ? `Full ${name}` : box.extra ? 'Outside the full set' : `Incomplete ${name}`, titleSub: escHtml(place),
-            extraBars: [`<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px 8px;max-width:340px;">${tiles}</div>`, sum, share] });
+    // An army / navy button on the world and island views: the layout of the table's Army / Navy tooltips (unitListTip).
+    // town: { name, producedTradegood }, away: the units stand abroad
+    badgeTip(kind, box, town, away = false) {
+        const label = cityLabel({ ...town, name: escHtml(town.name) });
+        return unitListTip({ kind, place: away ? `${label} (abroad)` : label, box });
     },
 
     // The enemy chip of an island on the world view: each player with their towns there and the town levels.
@@ -808,20 +813,10 @@ Object.assign(tnt.tooltip, {
         const force = FULL_FORCES[kind];
         const city = away ? null : town(cityId), set = fullSet(tnt.settings.get(force.setting), force.defaults), box = away ? away.box : forceBoxes(city?.[kind], set)[index];
         if (!box) return null;
-        const title = `${force.name} · ${away ? `${String(away.town).replace(/</g, '&lt;')} (from ${String(away.homes).replace(/</g, '&lt;')})` : cityLabel(city, cityId)}`;
-        const defs = kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
-        if (box.extra) {
-            const left = defs.filter(u => box.units[u.code]).map(u => ({ sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(box.units[u.code]))] }));
-            return tip({ minWidth: 220, title, tag: 'left over', tagKind: 'bad',
-                chipLines: [[tnt.tooltip.legendTable(['Unit', 'Here'], left)]], notes: [`These fit in no full ${kind === 'army' ? 'army' : 'navy'}. Drag the handle to another town to send them.`] });
-        }
-        const rows = Object.entries(set).map(([code, need]) => {
-            const u = defs.find(x => x.code === code), n = box.units[code] || 0;
-            return { sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(n)), n < need ? bold(fmt(need - n), TIP_COLORS.red) : ''] };
-        });
-        return tip({ minWidth: 220, title, tag: box.full ? 'complete' : `${Math.floor(box.ratio * 100)}%`, tagKind: box.full ? 'good' : 'bad',
-            chipLines: [[tnt.tooltip.legendTable(['Unit', 'Here', box.full ? '' : 'Missing'], rows)]],
-            notes: [`Drag the handle to another town to send ${box.full ? (kind === 'army' ? 'this army' : 'this navy') : 'these units'}.`] });
+        const place = away ? `${escHtml(away.town)} (from ${escHtml(away.homes)})` : cityLabel(city, cityId);
+        const name = kind === 'army' ? 'army' : 'navy';
+        return unitListTip({ kind, place, box, note: box.extra ? `These fit in no full ${name}. Drag the handle to another town to send them.`
+            : `Drag the handle to another town to send ${box.full ? `this ${name}` : 'these units'}.` })
     },
 
     // A unit, total or damage cell of an Abroad row where the town has its own garrison: a duel, ours against theirs.
