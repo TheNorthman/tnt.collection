@@ -546,6 +546,7 @@ Nothing here is checked against a real battle report yet.
 - From the wiki (**assumed**): Gyrocopters shoot air units, Bombardiers shoot artillery then ranged, heavy infantry shoots the front line, light infantry the enemy flanks first, artillery and ranged the front line; ammunition is shared by all units of a type.
 - Ammunition per unit, from [ika-sim.com/wiki](https://ika-sim.com/wiki) read 2027-01-01 (**assumed**): Slinger 5, Archer 3, Carabineer 3, Catapult 5, Mortar 3, Gyrocopter 4, Bombardier 2, melee unlimited.
 - TNT's own assumptions: a unit's shots that hit = its accuracy; a hit does weapon damage minus the target's armour; morale drops 10 a round and each Cook gives back 10/30; a side loses with no fighters or no morale; out of ammunition = the hand weapon; light infantry fills a front line that is not full; Doctors heal 200 hit points a round on human units.
+- A win only on morale by the side that lost the bigger share of hit points is shown as "unsure": the real drop also varies with losses, which TNT does not count.
 - Not counted: town wall, workshop upgrades, allies, reinforcements during the battle, the garrison limit.
 
 ## Cooks and Doctors in land battles (from the Ikariam fandom wiki and a player war guide, read 2026-12-30; status: assumed, nothing seen in our own data)

@@ -32,3 +32,10 @@ test('cooks keep morale up, no fighters is a loss', () => {
     assert.ok(predict({ s308: 100, s310: 30 }, { s308: 100 }, 36).outcome === 'win');
     assert.equal(predict({}, { s303: 10 }, 10).outcome, 'lose');
 });
+
+test('a win only on morale while losing more is unsure', () => {
+    const p = predict({ s303: 15, s308: 112, s302: 240, s304: 84, s306: 30, s305: 60, s312: 30, s309: 40, s310: 40, s311: 5 }, { s308: 675, s304: 15, s309: 5 }, 28);
+    assert.equal(p.outcome, 'win');
+    assert.equal(p.unsure, p.mine < p.theirs);
+    assert.equal(p.unsure, true);
+});

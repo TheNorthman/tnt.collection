@@ -83,7 +83,7 @@ function volley(me, mine, foe, theirs) {
 }
 
 // ours against theirs until one side has no fighters or no morale left.
-// { outcome: 'win' | 'lose' | 'open', fled (the loser ran out of morale with fighters left), rounds, mine: share of our hit points left 0..1, theirs, mineLeft: { code: n }, theirsLeft }
+// { outcome: 'win' | 'lose' | 'open', fled (the loser ran out of morale with fighters left), unsure, rounds, mine: share of our hit points left 0..1, theirs, mineLeft: { code: n }, theirsLeft }
 export function predict(ours, foes, level, maxRounds = 40) {
     const size = sizeOfLevel(level), a = army(ours), b = army(foes), a0 = totalHp(a), b0 = totalHp(b);
     const left = (x) => Object.fromEntries(fighters(x).map(c => [c, alive(x, c)]));
@@ -108,5 +108,7 @@ export function predict(ours, foes, level, maxRounds = 40) {
     const mine = a0 ? totalHp(a) / a0 : 0, theirs = b0 ? totalHp(b) / b0 : 0;
     const outcome = done(b) && !done(a) ? 'win' : done(a) && !done(b) ? 'lose' : 'open';
     const fled = (outcome === 'win' && !!fighters(b).length) || (outcome === 'lose' && !!fighters(a).length);
-    return { outcome, fled, rounds, size, mine, theirs, mineLeft: left(a), theirsLeft: left(b) };
+    // unsure: won only on morale, by the side that lost the bigger share: the morale rule is a guess, so this is no clear win
+    const unsure = fled && (outcome === 'win' ? mine < theirs : theirs < mine);
+    return { outcome, fled, unsure, rounds, size, mine, theirs, mineLeft: left(a), theirsLeft: left(b) };
 }

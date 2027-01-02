@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.3
+// @version      3.7.0-dev.4
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -19157,7 +19157,8 @@ ${towns3}`).join("\n");
     const mine = a0 ? totalHp(a) / a0 : 0, theirs = b0 ? totalHp(b) / b0 : 0;
     const outcome = done(b) && !done(a) ? "win" : done(a) && !done(b) ? "lose" : "open";
     const fled = outcome === "win" && !!fighters(b).length || outcome === "lose" && !!fighters(a).length;
-    return { outcome, fled, rounds, size, mine, theirs, mineLeft: left(a), theirsLeft: left(b) };
+    const unsure = fled && (outcome === "win" ? mine < theirs : theirs < mine);
+    return { outcome, fled, unsure, rounds, size, mine, theirs, mineLeft: left(a), theirsLeft: left(b) };
   }
 
   // src/modules/tooltip/cellTips.js
@@ -20004,10 +20005,11 @@ ${towns3}`).join("\n");
       let forecast = "";
       if (kind === "army" && theirs) {
         const show = (p, label) => {
-          const word = p.outcome === "win" ? "you win" : p.outcome === "lose" ? "they win" : "no winner yet";
-          const why = p.outcome === "open" ? p.rounds < 40 ? `both run out of morale in round ${p.rounds}` : `after ${p.rounds} rounds` : `${p.fled ? (p.outcome === "win" ? "they flee" : "you flee") + " in" : "in"} round ${p.rounds}`;
-          const col = p.outcome === "win" ? TIP_COLORS.green : p.outcome === "lose" ? TIP_COLORS.red : "#000";
-          return `<div style="text-align:center;font-size:12px;">${label}${bold(word, col)} <span style="color:${TIP_COLORS.mute};font-size:10.5px;">${why}</span></div>` + segBar({ segs: [{ n: p.mine, color: "#7cc47c", title: "your hit points left" }, { n: 2 - p.mine - p.theirs, color: "transparent" }, { n: p.theirs, color: "#ea6b62", title: "their hit points left" }], label: `you keep ${Math.round(p.mine * 100)}%`, right: `they keep ${Math.round(p.theirs * 100)}%` });
+          const word = p.unsure ? "unsure" : p.outcome === "win" ? "you win" : p.outcome === "lose" ? "they win" : "no winner yet";
+          const loser = p.outcome === "win" ? "they" : "you";
+          const why = p.unsure ? `${loser} run out of morale first (round ${p.rounds}), but ${loser === "they" ? "you lose" : "they lose"} far more` : p.outcome === "open" ? p.rounds < 40 ? `both run out of morale in round ${p.rounds}` : `after ${p.rounds} rounds` : p.fled ? `${loser} run out of morale in round ${p.rounds}` : `${loser === "they" ? "all their" : "all your"} units fall by round ${p.rounds}`;
+          const col = p.unsure ? "#000" : p.outcome === "win" ? TIP_COLORS.green : p.outcome === "lose" ? TIP_COLORS.red : "#000";
+          return `<div style="text-align:center;font-size:12px;">${label}${bold(word, col)} <span style="color:${TIP_COLORS.mute};font-size:10.5px;">${why}</span></div>` + segBar({ segs: [{ n: p.mine, color: "#7cc47c", title: "your hit points left" }, { n: 2 - p.mine - p.theirs, color: "transparent" }, { n: p.theirs, color: "#ea6b62", title: "their hit points left" }], label: `yours left ${Math.round(p.mine * 100)}%`, right: `theirs left ${Math.round(p.theirs * 100)}%` });
         };
         const now = predict(counts(c.ours), counts(c.foe), c.level);
         const all2 = { ...counts(c.ours) };

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed (3.7.0-dev.4)
+- Battle prediction: the bar now says "yours left" and "theirs left" (share of each army's hit points at the end), and the reason says who runs out of morale. A win that comes only from morale, by the side that lost the bigger share, is shown as "unsure", because TNT's morale rule is a guess.
+
 ### City switcher visits towns abroad last (3.7.0-dev.3)
 - All your own towns are visited first, then the occupied and other foreign towns. Started with the Town Hall open, your towns are read without a page reload.
 
