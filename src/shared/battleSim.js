@@ -2,7 +2,7 @@
 // size and other things into consideration"). Pure functions, no game access. It is an ESTIMATE, see game-mechanics.md "Battle
 // prediction": grid and slot sizes, who targets whom and ammunition come from the game's previews and the wiki; the damage formula
 // (hits = units x accuracy, each hit = damage - armour) is ASSUMED; morale is fitted to real reports. Not counted: workshop
-// upgrades, the town wall, allies, and reinforcements arriving during the battle.
+// upgrades, the wall's own attack, allies, and reinforcements arriving during the battle.
 import { TNT_UNIT_STATS } from '../ikariam/static/unitStats.js';
 
 // the five battlefield sizes by Town Hall level: 1-4, 5-9, 10-16, 17-24, 25+
@@ -74,7 +74,7 @@ function volley(me, mine, foe, theirs) {
             }
             if (c === 's307') weapon = s.weapons[0];   // the Ram's ram is for walls
             for (const t of stacks) {
-                const hit = Math.max(1, weapon[1] - (TNT_UNIT_STATS[t.c].armor || 0));
+                const hit = Math.max(1, weapon[1] - (TNT_UNIT_STATS[t.c]?.armor || 0));
                 dmg[t.c] = (dmg[t.c] || 0) + shooters * (t.n / there) * (weapon[2] / 100) * hit;
             }
         }
@@ -84,7 +84,8 @@ function volley(me, mine, foe, theirs) {
 
 // ours against theirs until one side has no fighters or no morale left.
 // { outcome: 'win' | 'lose' | 'open', fled (the loser ran out of morale with fighters left), rounds, mine: share of our hit points left 0..1, theirs, mineLeft: { code: n }, theirsLeft }
-export function predict(ours, foes, level, maxRounds = 40) {
+// wall: the foes defend behind a town wall
+export function predict(ours, foes, level, { wall = false, maxRounds = 40 } = {}) {
     const size = sizeOfLevel(level), a = army(ours), b = army(foes), a0 = totalHp(a), b0 = totalHp(b);
     const left = (x) => Object.fromEntries(fighters(x).map(c => [c, alive(x, c)]));
     const done = (x) => !fighters(x).length || x.morale <= 0;
@@ -92,7 +93,16 @@ export function predict(ours, foes, level, maxRounds = 40) {
     while (rounds < maxRounds && !done(a) && !done(b)) {
         rounds++;
         const la = deploy(a, size), lb = deploy(b, size);
-        const hitB = volley(a, la, b, lb), hitA = volley(b, lb, a, la);
+        // a town wall (seen in real reports): round 1 it holds the defender's front line and takes the hits aimed there,
+        // round 2 the line is still empty while the units move up
+        let seen = lb, firing = lb;
+        if (wall && rounds <= 2) {
+            seen = { ...lb, front: rounds === 1 ? [{ c: 'wall', n: SLOTS.front[size] }] : [] };
+            firing = { ...lb, front: [] };
+        }
+        const hitB = volley(a, la, b, seen), hitA = volley(b, firing, a, la);
+        const onWall = hitB.wall || 0;   // counts as their losses for morale
+        delete hitB.wall;
         const hpA = totalHp(a), hpB = totalHp(b);
         for (const [x, hits] of [[a, hitA], [b, hitB]]) {
             for (const [c, d] of Object.entries(hits)) x.hp[c] = Math.max(0, x.hp[c] - d);
@@ -104,11 +114,11 @@ export function predict(ours, foes, level, maxRounds = 40) {
                 x.hp[c] += h; heal -= h;
             }
         }
-        // morale (from Ronny's battle reports, see game-mechanics.md): 10 a round, up to 15 more for the side losing the bigger
-        // share of its hit points, and each Cook gives 1 back
-        const lostA = hpA ? Math.max(0, hpA - totalHp(a)) / hpA : 0, lostB = hpB ? Math.max(0, hpB - totalHp(b)) / hpB : 0;
+        // morale (from Ronny's battle reports, see game-mechanics.md): 10 a round, 15 more for the side losing more
+        // hit points, and each Cook gives 1 back
+        const lostA = Math.max(0, hpA - totalHp(a)), lostB = Math.max(0, hpB - totalHp(b)) + onWall;
         for (const [x, src, own, other] of [[a, ours, lostA, lostB], [b, foes, lostB, lostA]]) {
-            const extra = own > other ? EXTRA * (own - other) / (own + other) : 0;
+            const extra = own > other ? EXTRA : 0;   // a flat step: four rounds of exactly 25 with very different losses
             x.morale = Math.min(100, x.morale - DROP - extra + (parseInt(src?.[COOK]) || 0));
         }
     }

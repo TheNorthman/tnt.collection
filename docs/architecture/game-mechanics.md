@@ -546,13 +546,14 @@ Nothing here is checked against a real battle report yet.
 - From the wiki (**assumed**): Gyrocopters shoot air units, Bombardiers shoot artillery then ranged, heavy infantry shoots the front line, light infantry the enemy flanks first, artillery and ranged the front line; ammunition is shared by all units of a type.
 - Ammunition per unit, from [ika-sim.com/wiki](https://ika-sim.com/wiki) read 2027-01-01 (**assumed**): Slinger 5, Archer 3, Carabineer 3, Catapult 5, Mortar 3, Gyrocopter 4, Bombardier 2, melee unlimited.
 - TNT's own assumptions: a unit's shots that hit = its accuracy; a hit does weapon damage minus the target's armour; a side loses with no fighters or no morale; out of ammunition = the hand weapon; light infantry fills a front line that is not full; Doctors heal 200 hit points a round on human units.
-- Not counted: town wall, workshop upgrades, allies, reinforcements during the battle, the garrison limit.
+- Not counted: the wall's own attack, workshop upgrades, allies, reinforcements during the battle, the garrison limit.
 - Morale, from 25 stored reports (2027-01-02):
   - **proven:** 10 a round for a side with no losses; 5 Cooks gave 95 % after one round, so 1 point per Cook.
-  - **seen:** the side taking nearly all losses drops about 25 a round (four rounds of exactly 25; 15 with 10 Cooks), once 37. How the extra depends on losses is not known; TNT adds up to 15 for the side losing the bigger share (**assumed**).
+  - **seen:** the side taking nearly all losses drops about 25 a round (four rounds of exactly 25; 15 with 10 Cooks), once 37. How the extra depends on losses is not known; TNT adds a flat 15 for the side losing more hit points, wall segments included (**assumed**).
   - **seen:** Tenders give morale back at sea, about 3 each.
 - The report's outcome table holds the whole battle's totals ("units left - lost"); the round rows of the detailed report hold each round's losses (**proven**, the sums match).
-- The town wall: in a four-round attack on a walled town with 800 Steam Giants behind it, the attacker lost 35 units; TNT's sim without a wall loses several hundred. So a wall keeps the defender's front line out of the fight until it falls (**assumed** from the difference). Not in the sim yet.
+- The town wall (**seen** in 13 land grids): 7 segments (unit code s314) stand in the defender's front line on the 25+ grid; a full line of Steam Giants broke 6 or 7 of them in round 1, the defender's units were in the line after round 2, and the attacker lost almost nothing in rounds 1 and 2. TNT's sim does that (**assumed** for smaller grids and weaker attackers; the wall's own attack and level are not counted).
+- Against the 31.12 Tellar Prime fight (4 rounds, attacker lost 35 units) the sim gives 4 rounds and about 50 units lost.
 
 ## Cooks and Doctors in land battles (from the Ikariam fandom wiki and a player war guide, read 2026-12-30; status: assumed, nothing seen in our own data)
 - Cook: gives back 1 morale point per cook each round. Morale starts at 100 %, the standard drop is 10 % per round and varies (losses, wall, army size, number of allies and enemies). The wiki and the guide say about 30 cooks keep morale at 100 % for a whole battle. Waves of the same player share cooks; allies do not.

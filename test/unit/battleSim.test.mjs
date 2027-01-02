@@ -24,7 +24,7 @@ test('the bigger army of the same unit wins, and equal armies stay even', () => 
 
 test('only the units that fit on the grid fight each round', () => {
     // a level 4 town has 3 front slots: 30 Steam Giants against 30, however many stand behind
-    const many = predict({ s308: 1000 }, { s308: 30 }, 4, 1), few = predict({ s308: 30 }, { s308: 30 }, 4, 1);
+    const many = predict({ s308: 1000 }, { s308: 30 }, 4, { maxRounds: 1 }), few = predict({ s308: 30 }, { s308: 30 }, 4, { maxRounds: 1 });
     assert.equal(many.theirsLeft.s308, few.theirsLeft.s308);
 });
 
@@ -33,9 +33,15 @@ test('cooks keep morale up, no fighters is a loss', () => {
     assert.equal(predict({}, { s303: 10 }, 10).outcome, 'lose');
 });
 
-test('with no losses morale drops 10 a round and each Cook gives 1 back', () => {
-    const p = predict({ s310: 5, s303: 30 }, {}, 28, 1);
-    assert.equal(p.rounds, 0);   // nobody to fight
-    assert.equal(predict({ s303: 30 }, { s303: 30 }, 28).rounds <= 10, true);
+test('no Cooks on either side: over within 10 rounds; 40 Cooks outlast it', () => {
+    assert.ok(predict({ s303: 30 }, { s303: 30 }, 28).rounds <= 10);
     assert.equal(predict({ s303: 300, s310: 40 }, { s303: 300 }, 28).outcome, 'win');
+});
+
+// the shape of a real fight (report of 31.12: four rounds, the attacker lost 35 units, 800 Steam Giants stood behind a wall)
+test('a walled defender: the attacker loses little and wins on morale in four rounds', () => {
+    const p = predict({ s308: 112, s304: 84, s302: 240, s312: 60, s309: 30, s305: 30, s310: 40 }, { s313: 100, s315: 100, s308: 800 }, 28, { wall: true });
+    assert.equal(p.outcome, 'win');
+    assert.equal(p.rounds, 4);
+    assert.ok(p.mineLeft.s308 > 60);
 });

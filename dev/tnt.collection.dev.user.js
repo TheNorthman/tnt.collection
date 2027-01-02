@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.6
+// @version      3.7.0-dev.7
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -19145,14 +19145,14 @@ ${towns3}`).join("\n");
         }
         if (c === "s307") weapon = s.weapons[0];
         for (const t of stacks) {
-          const hit = Math.max(1, weapon[1] - (TNT_UNIT_STATS[t.c].armor || 0));
+          const hit = Math.max(1, weapon[1] - (TNT_UNIT_STATS[t.c]?.armor || 0));
           dmg[t.c] = (dmg[t.c] || 0) + shooters * (t.n / there) * (weapon[2] / 100) * hit;
         }
       }
     }
     return dmg;
   }
-  function predict(ours, foes, level, maxRounds = 40) {
+  function predict(ours, foes, level, { wall = false, maxRounds = 40 } = {}) {
     const size = sizeOfLevel(level), a = army2(ours), b = army2(foes), a0 = totalHp(a), b0 = totalHp(b);
     const left = (x) => Object.fromEntries(fighters(x).map((c) => [c, alive(x, c)]));
     const done = (x) => !fighters(x).length || x.morale <= 0;
@@ -19160,7 +19160,14 @@ ${towns3}`).join("\n");
     while (rounds < maxRounds && !done(a) && !done(b)) {
       rounds++;
       const la = deploy(a, size), lb = deploy(b, size);
-      const hitB = volley(a, la, b, lb), hitA = volley(b, lb, a, la);
+      let seen = lb, firing = lb;
+      if (wall && rounds <= 2) {
+        seen = { ...lb, front: rounds === 1 ? [{ c: "wall", n: SLOTS.front[size] }] : [] };
+        firing = { ...lb, front: [] };
+      }
+      const hitB = volley(a, la, b, seen), hitA = volley(b, firing, a, la);
+      const onWall = hitB.wall || 0;
+      delete hitB.wall;
       const hpA = totalHp(a), hpB = totalHp(b);
       for (const [x, hits] of [[a, hitA], [b, hitB]]) {
         for (const [c, d] of Object.entries(hits)) x.hp[c] = Math.max(0, x.hp[c] - d);
@@ -19172,9 +19179,9 @@ ${towns3}`).join("\n");
           heal -= h;
         }
       }
-      const lostA = hpA ? Math.max(0, hpA - totalHp(a)) / hpA : 0, lostB = hpB ? Math.max(0, hpB - totalHp(b)) / hpB : 0;
+      const lostA = Math.max(0, hpA - totalHp(a)), lostB = Math.max(0, hpB - totalHp(b)) + onWall;
       for (const [x, src, own, other] of [[a, ours, lostA, lostB], [b, foes, lostB, lostA]]) {
-        const extra = own > other ? EXTRA * (own - other) / (own + other) : 0;
+        const extra = own > other ? EXTRA : 0;
         x.morale = Math.min(100, x.morale - DROP - extra + (parseInt(src?.[COOK]) || 0));
       }
     }
@@ -20034,12 +20041,12 @@ ${towns3}`).join("\n");
           const col = p.outcome === "win" ? TIP_COLORS.green : p.outcome === "lose" ? TIP_COLORS.red : "#000";
           return `<div style="text-align:center;font-size:12px;">${label}${bold(word, col)} <span style="color:${TIP_COLORS.mute};font-size:10.5px;">${why}</span></div>` + segBar({ segs: [{ n: p.mine, color: "#7cc47c", title: "your hit points left" }, { n: 2 - p.mine - p.theirs, color: "transparent" }, { n: p.theirs, color: "#ea6b62", title: "their hit points left" }], label: `yours left ${Math.round(p.mine * 100)}%`, right: `theirs left ${Math.round(p.theirs * 100)}%` });
         };
-        const now = predict(counts(c.ours), counts(c.foe), c.level);
+        const now = predict(counts(c.ours), counts(c.foe), c.level, { wall: true });
         const all2 = { ...counts(c.ours) };
         for (const [code, n2] of Object.entries(counts(c.coming))) all2[code] = (all2[code] || 0) + n2;
         forecast = frame(
           `Battle prediction \xB7 ${c.level ? `Town Hall ${c.level}` : "Town Hall unknown, 25+ assumed"}`,
-          (c.coming?.total ? show(predict(all2, counts(c.foe), c.level), "with those coming: ") : "") + show(now, c.coming?.total ? "now: " : "")
+          (c.coming?.total ? show(predict(all2, counts(c.foe), c.level, { wall: true }), "with those coming: ") : "") + show(now, c.coming?.total ? "now: " : "")
         );
       }
       const name = unit ? unit.name : what === "damage" ? "Max damage" : kind === "fleet" ? "All ships" : "All units";
@@ -20047,7 +20054,7 @@ ${towns3}`).join("\n");
         minWidth: 300,
         title: `${name} \xB7 ${String(c.name).replace(/</g, "&lt;")}`,
         // the total and damage tooltips are tall already: the prediction sums up the whole army there
-        extraBars: [mute(forecast ? "Estimate from base values: no wall, upgrades or allies." : "Base values; their workshop upgrades cannot be seen."), forecast && !unit ? "" : army3, detail, answer, versus, tug, lead, forecast],
+        extraBars: [mute(forecast ? "Estimate from base values, with their town wall; no upgrades or allies." : "Base values; their workshop upgrades cannot be seen."), forecast && !unit ? "" : army3, detail, answer, versus, tug, lead, forecast],
         age: c.readAt ? (Date.now() - c.readAt) / 1e3 : void 0
       });
     },

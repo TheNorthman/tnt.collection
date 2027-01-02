@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed (3.7.0-dev.7)
+- Battle prediction counts the town wall, as seen in real reports: it holds the defender's front line in round 1, and the line is empty in round 2. The side losing more hit points now drops a flat 25 morale a round. Against four-round and five-round fights from stored reports the estimate is much closer.
+
 ### Changed (3.7.0-dev.6)
 - Battle prediction morale now follows real battle reports: 10 a round, up to 15 more for the side losing the bigger share, and each Cook gives 1 back (before: 10 to 30 Cooks). The "unsure" verdict from dev.4 is gone.
 - Dev builds: the battle list in the report also holds the land battle grids.

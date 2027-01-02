@@ -864,17 +864,17 @@ Object.assign(tnt.tooltip, {
                 return `<div style="text-align:center;font-size:12px;">${label}${bold(word, col)} <span style="color:${TIP_COLORS.mute};font-size:10.5px;">${why}</span></div>`
                     + segBar({ segs: [{ n: p.mine, color: '#7cc47c', title: 'your hit points left' }, { n: 2 - p.mine - p.theirs, color: 'transparent' }, { n: p.theirs, color: '#ea6b62', title: 'their hit points left' }], label: `yours left ${Math.round(p.mine * 100)}%`, right: `theirs left ${Math.round(p.theirs * 100)}%` });
             };
-            const now = predict(counts(c.ours), counts(c.foe), c.level);
+            const now = predict(counts(c.ours), counts(c.foe), c.level, { wall: true });
             const all = { ...counts(c.ours) };
             for (const [code, n] of Object.entries(counts(c.coming))) all[code] = (all[code] || 0) + n;
             forecast = frame(`Battle prediction \u00b7 ${c.level ? `Town Hall ${c.level}` : 'Town Hall unknown, 25+ assumed'}`,
-                (c.coming?.total ? show(predict(all, counts(c.foe), c.level), 'with those coming: ') : '') + show(now, c.coming?.total ? 'now: ' : ''));
+                (c.coming?.total ? show(predict(all, counts(c.foe), c.level, { wall: true }), 'with those coming: ') : '') + show(now, c.coming?.total ? 'now: ' : ''));
         }
         const name = unit ? unit.name : what === 'damage' ? 'Max damage' : kind === 'fleet' ? 'All ships' : 'All units';
         return tip({
             minWidth: 300, title: `${name} · ${String(c.name).replace(/</g, '&lt;')}`,
             // the total and damage tooltips are tall already: the prediction sums up the whole army there
-            extraBars: [mute(forecast ? 'Estimate from base values: no wall, upgrades or allies.' : 'Base values; their workshop upgrades cannot be seen.'), forecast && !unit ? '' : army, detail, answer, versus, tug, lead, forecast],
+            extraBars: [mute(forecast ? 'Estimate from base values, with their town wall; no upgrades or allies.' : 'Base values; their workshop upgrades cannot be seen.'), forecast && !unit ? '' : army, detail, answer, versus, tug, lead, forecast],
             age: c.readAt ? (Date.now() - c.readAt) / 1000 : undefined
         });
     },
