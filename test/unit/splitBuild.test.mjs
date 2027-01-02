@@ -3,17 +3,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import { build } from '../../build.mjs';
 
-test('a dev build into dev/ is a library plus a script that loads it', async () => {
+for (const [mode, folder] of [['dev', 'dev'], ['prod', 'dist']]) test(`a ${mode} build into ${folder}/ is a library plus a script that loads it`, async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tnt-split-'));
   try {
-    const dir = path.join(tmp, 'dev');
-    const script = fs.readFileSync(await build({ mode: 'dev', outDir: dir, updateCounter: false, quiet: true }), 'utf8');
+    const dir = path.join(tmp, folder);
+    const script = fs.readFileSync(await build({ mode, outDir: dir, updateCounter: false, quiet: true }), 'utf8');
     const version = /@version\s+(\S+)/.exec(script)[1], name = `tnt.collection.core.${version}.js`;
     const lib = fs.readFileSync(path.join(dir, name), 'utf8');
-    assert.ok(script.includes(`/dev/${name}`), 'the script requires its own version of the library, under a name of its own');
+    const hash = createHash('sha256').update(lib).digest('hex');
+    assert.ok(script.includes(`/${folder}/${name}#sha256=${hash}\n`), 'the script requires its own version of the library, by name and fingerprint');
     new vm.Script(script); new vm.Script(lib);
     assert.ok(/^GM_addStyle\(`/m.test(lib) && !/^GM_addStyle\(`/m.test(script), 'the style sheet is in the library');
     // nothing is in both: a second copy of a core module would have its own state

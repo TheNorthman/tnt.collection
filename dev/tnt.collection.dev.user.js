@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.26
+// @version      3.7.0-dev.27
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -8,7 +8,7 @@
 // @include      http*s*.ikariam.*/*
 // @exclude      http*support*.ikariam.*/*
 // @require      https://code.jquery.com/jquery-1.12.4.min.js
-// @require      https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.core.3.7.0-dev.26.js
+// @require      https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.core.3.7.0-dev.27.js#sha256=bc36da59b44295b1d167ad9fdf552a1b08004a8a55f1c1dcba94a357a3c8bd94
 // @grant        GM_addStyle
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -24,7 +24,7 @@
 // ==/UserScript==
 
 
-if (typeof tntCoreLib !== 'undefined' && tntCoreLib.version === "3.7.0-dev.26") {
+if (typeof tntCoreLib !== 'undefined' && tntCoreLib.version === "3.7.0-dev.27") {
 (() => {
   var __create = Object.create;
   var __defProp = Object.defineProperty;
@@ -12124,7 +12124,7 @@ ${problems.join("\n") || "none"}`;
 })();
 } else {
   const note = document.createElement('div');
-  note.textContent = 'TNT Collection 3.7.0-dev.26: library ' + (typeof tntCoreLib === 'undefined' ? 'not loaded' : 'is ' + tntCoreLib.version) + '. Please tell Claude this line.';
+  note.textContent = 'TNT Collection 3.7.0-dev.27: library ' + (typeof tntCoreLib === 'undefined' ? 'not loaded' : 'is ' + tntCoreLib.version) + '. Please tell Claude this line.';
   note.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:999999;background:#fdf7dd;border:2px solid #542c0f;padding:6px 10px;font:12px Arial;color:#000';
   document.body.appendChild(note);
 }

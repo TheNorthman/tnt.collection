@@ -18,7 +18,7 @@ The old page readers (`legacy-*.js`) are gone (3.7.0-dev.20). Features and the p
 
 ## Build
 
-**Split build (3.7.0-dev.24):** a dev build into `dev/` writes two files: the library (`core/`, `shared/`, `ikariam/` and the style sheet, dev.25) and the script (`modules/`, `debug.js`, `start.js`), which loads the library with `@require` of `tnt.collection.core.<version>.js` (a name per build: GitHub raw ignores a `?query` when it caches). The script reaches library modules through `tntCoreLib.files['<path>']` (`bundleSplit` in `build.mjs`). Builds into `dist/` are still one file: a release needs the library posted as a Greasy Fork library first.
+**Split build (3.7.0-dev.24, release builds since dev.27):** a dev build into `dev/` and a release build into `dist/` write two files: the library (`core/`, `shared/`, `ikariam/` and the style sheet) and the script (`modules/`, `start.js`, and in dev builds `debug.js`). The script loads the library with `@require` of `tnt.collection.core.<version>.js` from GitHub raw (a name per build: raw ignores a `?query` when it caches) with `#sha256=<fingerprint>`, which Greasy Fork's rules require for such a link; Tampermonkey refuses a file that does not match, and the script then shows a note. The script reaches library modules through `tntCoreLib.files['<path>']` (`bundleSplit` in `build.mjs`). A release build needs `BRANCH=main`; `dist/` keeps every release's library.
 
 - `npm run build:dev` / `npm run build:prod` need Node, not bash or jq.
 - `src/main.js` fixes the module load order. CSS from all folders is added at the end in path order.

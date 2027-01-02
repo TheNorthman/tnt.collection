@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### The release build is split too (3.7.0-dev.27)
+- From the next release the script loads a library file from GitHub, so each file is under 1 MB. The script holds the library's fingerprint, which Greasy Fork's rules require; dev builds use the same, so it is tried in Tampermonkey first.
+
 ### The library has a new name in every build (3.7.0-dev.26)
 - Fixes dev.25 showing only "its library file did not match": GitHub served an older library under the same name.
 
