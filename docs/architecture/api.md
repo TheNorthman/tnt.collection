@@ -24,7 +24,7 @@ Why: figures were out of date even while the game was showing the right ones. Wi
 7. **A change is announced once**, and tables draw once when the updating is done.
 8. **The API stays usable by others**: documented in `docs/plugins.md`, frozen results, no assumption about one account, server or language (read by structure, not by words).
 
-## Where we are (3.6.0-dev.131)
+## Where we are (3.7.0-dev.23)
 
 Built and in the store (fields in `data-store.md`): wine, happiness, growth, scientists, the other Town Hall jobs, the premium building queue, the Gods' Shrine worship list (dev.55, the first figure of the player as a whole), the Town News rows (dev.56), the Workshop levels (dev.57), the specialty building figures, research and the upkeep discount (dev.58), the Barracks / Shipyard queues and unit figures (dev.54; an order TNT sends itself reaches the store only at the next look at that window), and since dev.53 the header figures and buildings (resources, storage, population, production). Each was checked against an imitated game; Ronny has confirmed wine, the queue and the Town Hall save in the real one.
 
@@ -32,7 +32,7 @@ Not yet true:
 
 | Gap | What it means |
 |---|---|
-| Academy, Tavern and garrison getters and the town list are kept in the observer's memory | They are gone after a page reload (every town, island or world switch), until the game sends them again |
+| `get.city.academy`, `get.city.tavern` and `get.military.city` are kept in the observer's memory only | Nothing in TNT's tables needs them any more (`scientists`, `wine`, `happiness` and `military.counts` are stored); outside scripts should use those |
 | Records from earlier versions are still read as a fallback (`tnt.data.storage.city`) | Nothing writes them since 3.7.0-dev.22; they and `src/shared/withFacts.js` go once the store has proven itself |
 | A few modules still read the page themselves (donations on the island, the advisor lists TNT tidies, deployment forms) | Breaks rule 1. `npm run lint:boundaries` counts only the game's globals, not reads of its page elements |
 

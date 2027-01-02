@@ -38,6 +38,8 @@ unsafeWindow.tntCollection ? use() : document.addEventListener('tntCollection:ap
 | `ready()`, `onReady(fn)` | whether the game has been read; `fn` also runs when it already has |
 | `on(name, fn)` | `ready`, `view.changed`, `city.changed`, `city.refreshed`, `island.refreshed`, `data.changed`; returns a function that unsubscribes |
 
+A working example to install: [`examples/tnt-api-test.user.js`](examples/tnt-api-test.user.js).
+
 There are no actions: other scripts cannot send anything through TNT. Written for Tampermonkey in Chromium browsers and not yet tried in the real game; Firefox is not supported yet.
 
 ## The api object
