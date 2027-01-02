@@ -18,11 +18,11 @@ export function parseUpgradeCost(html) {
     const level = head ? digits(head[1]) : null;
     if (!link || level === null) return null;
     const out = { cityId: Number(link[1]), position: Number(link[2]), level, wood: 0, wine: 0, marble: 0, crystal: 0, sulfur: 0, time: null };
-    for (const m of box.matchAll(/<li class="(wood|wine|marble|crystal|sulfur)\b[^"]*"([^>]*)>\s*<span class="accesshint">[^<]*<\/span>([^<]*)</g)) {
+    for (const m of box.matchAll(/<li class="(wood|wine|marble|crystal|glass|sulfur)\b[^"]*"([^>]*)>\s*<span class="accesshint">[^<]*<\/span>([^<]*)</g)) {
         const title = m[2].match(/title="([^"]*)"/);
         const n = digits(title ? title[1].split(':').pop() : null) ?? (/[a-zA-Z]/.test(m[3]) ? null : digits(m[3]));
         if (n === null) return null;   // an abbreviated number we can not read exactly: keep nothing rather than a wrong value
-        out[m[1]] = n;
+        out[m[1] === 'glass' ? 'crystal' : m[1]] = n;
     }
     const time = box.match(/<li class="time">\s*<span class="accesshint">[^<]*<\/span>\s*([^<]*)/);
     out.time = time ? time[1].trim() || null : null;

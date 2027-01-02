@@ -194,3 +194,44 @@ test('army table: a saved column order moves unit columns (cells and header toge
   const row = tr.slice(0, tr.indexOf('</tr>')).match(/<td[^>]*>[\s\S]*?<\/td>/g).map(c => c.replace(/<[^>]*>/g, ''));
   assert.deepEqual(row.slice(1, 3), ['4', '2']);   // Spearman 4, Swordsman 2 now first
 });
+
+test('army table: one drag handle per Big Full Army and one for the rest at the end of the row, none in the navy table', () => {
+  fresh();
+  const set = { s308: 112, s304: 84, s302: 240, s305: 30, s312: 60, s309: 30, s310: 40, s311: 5 };
+  tnt.data.storage.city[1].army = Object.fromEntries(Object.entries(set).map(([c, n]) => [c, n * 2 + 1]));
+  const army = tnt.tableBuilder.buildTable('army');
+  const tr = army.slice(army.indexOf('<tr data-city-id="1"'));
+  const row = tr.slice(0, tr.indexOf('</tr>'));
+  assert.deepEqual([...row.matchAll(/data-cityinfo="fullForce:army:(\d+)"/g)].map(m => m[1]), ['0', '1', '2']);
+  assert.equal((row.match(/class="tnt_fullbox /g) || []).length, 3);
+  assert.ok(row.slice(row.lastIndexOf('<td')).includes('tnt_fullstrip'));   // hanging off the last cell, no column of their own
+  assert.ok(!army.includes('>Armies<'));
+  tnt.data.storage.city[1].fleet = { s216: 35, s213: 84, s210: 36, s212: 25, s219: 6, s218: 30, s220: 3 };
+  const navy = tnt.tableBuilder.buildTable('navy');
+  assert.equal((navy.match(/data-kind="fleet"/g) || []).length, 1);
+  assert.ok(navy.includes('data-cityinfo="fullForce:fleet:0"'));
+});
+
+test('army and navy tables: gear mode with Hide column, and the Full army / Full navy numbers', () => {
+  fresh();
+  tnt.data.storage.city[1].army = { s302: 500 };
+  tnt.data.storage.city[1].fleet = { s210: 1 };
+  assert.ok(tnt.tableBuilder.buildTable('army').includes('data-config-table="army"'));
+  tnt.settings.set('fullArmy', { s302: 100 });
+  tnt.tableBuilder.configMode.army = tnt.tableBuilder.configMode.navy = true;
+  try {
+    const army = tnt.tableBuilder.buildTable('army'), navy = tnt.tableBuilder.buildTable('navy');
+    assert.ok(army.includes('Hide column') && army.includes('Full army'));
+    assert.match(army, /data-full-unit="s302" value="100"/);
+    assert.match(army, /data-full-unit="s310" value="40"/);
+    assert.match(army, /data-full-unit="s303" value=""/);
+    assert.ok(!army.includes('tnt_fullbox'));
+    assert.ok(navy.includes('Hide column') && navy.includes('Full navy'));
+    assert.match(navy, /data-full-unit="s210" value="36"/);
+    assert.ok(!navy.includes('tnt_fullbox'));
+  } finally { tnt.tableBuilder.configMode.army = tnt.tableBuilder.configMode.navy = false; }
+  tnt.settings.set('hiddenColumns', { tnt_army_table: ['units:unit:s303'] });
+  assert.ok(!tnt.tableBuilder.buildTable('army').includes('tnt_army_hoplite'));
+  tnt.settings.set('hiddenColumns', {});
+  tnt.settings.set('fullArmy', {});
+});

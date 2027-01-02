@@ -1,8 +1,15 @@
 import { tnt } from '../core/tnt.js';
 import { parseBattleReply } from './battleView.js';
 import { parseTroopMovements } from './troopView.js';
+import { parseAbroad } from './abroadView.js';
 import { parseHighscoreHtml } from './highscoreView.js';
+import { MISSIONS, missionViewUrl, parseMissionView, shipsNeeded, buildMissionBody } from './mission.js';
 import { deployViewUrl, parseDeployView, buildDeployBody, clampUnits } from './deploy.js';
+import { trainViewUrl, parseTrainView, trainSample, trainFormOk, buildTrainBody, parseOrderReply } from './training.js';
+import { storeOwned } from '../shared/ownedUnits.js';
+import { wineViewUrl, viewOf, parseWineForm, buildWineBody, parseWineReply } from './wine.js';
+import { parseTownHall } from './observer.js';
+import { storeTownHall } from '../shared/townViews.js';
 import { viewUrl, parseTransportView, buildTransportBody, parseSendReply, replyToken } from './transport.js';
 // do.js: the commands layer (restructure step 7). The only place that makes the game DO something
 // (switch city, ...). Modules call tnt.ikariam.do.*; nothing else may talk to the game's own functions.
@@ -304,6 +311,79 @@ async function refreshTroops() {
     return true;
 }
 const refreshTroopsQ = serial(refreshTroops);
+
+// The server takes the town named in a request as the current one and the next page load opens there (Ronny 2027-01-01: every reload
+// landed in Tellar Prime). After a foreign town was named, say again which town is on screen, with the game's own town switch.
+async function backToTown(foreignId) {
+    const home = Number(tnt.ikariam.get?.city?.selected?.() ?? tnt.ikariam.observer?.snapshot().cityId);
+    if (!home || home === Number(foreignId)) return;
+    const q = new URLSearchParams({ action: 'header', function: 'changeCurrentCity', oldView: 'city', cityId: String(home), islandX: '0', islandY: '0', backgroundView: 'city', currentCityId: String(foreignId), templateView: 'relatedCities', actionRequest: String(currentToken() ?? ''), ajax: '1' });
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    try { const res = await fetch(`/index.php?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); keepToken(await res.text()); }
+    catch (e) { /* the next read tries again */ }
+    finally { clearTimeout(timer); }
+}
+
+// Read-only: the "Occupied Town" window of one foreign town, fetched like the game's own request but never shown ("abroad.seen").
+async function readAbroad(townId) { return !!(await fetchAbroad(townId)); }
+// the same, giving what the window says (null when it could not be read)
+async function fetchAbroad(townId) {
+    if (!townId) return null;
+    // as the game asks it: the occupied town is named as the current one too; naming an own town gave a window without our units
+    const q = new URLSearchParams({ view: 'relatedCities', activeTab: 'tabUnits', cityId: String(townId), currentCityId: String(townId), backgroundView: 'city', templateView: 'relatedCities', actionRequest: String(currentToken() ?? ''), ajax: '1' });
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    let text;
+    try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await res.text(); }
+    catch (e) { return null; }
+    finally { clearTimeout(timer); }
+    keepToken(text);
+    await backToTown(townId);
+    let arr; try { arr = JSON.parse(text); } catch (e) { return null; }
+    const ab = parseAbroad(arr);
+    tnt.debug?.report?.(`abroad: read by TNT (town ${townId})`, { at: new Date().toTimeString().slice(0, 8), length: text.length, parsed: ab, html: String(arr.find(t => Array.isArray(t) && t[0] === 'changeView')?.[1]?.[1] ?? '').replace(/\s+/g, ' ').slice(0, 5000) });
+    if (!ab || ab.cityId !== Number(townId)) return null;
+    tnt.core.bus.emit('ikariam:abroad.seen', ab, 'ikariam');
+    return ab;
+}
+// Bring units back from a foreign town with the window's own controls: when the target is not their home town, the row's "change home town"
+// form is sent first, then the row's "withdraw" link (the units go to their home town). Each step is checked by reading the window again.
+// The whole row moves: the game has no amounts here. Requests taken from the window's markup, not yet recorded from the game.
+async function recallAbroad({ townId, rowId, kind, toId }) {
+    const town = Number(townId), to = Number(toId);
+    const find = (ab) => ab?.rows.find(r => r.id === Number(rowId) && r.kind === kind);
+    // kept in storage so the dev report still has it after the page reloads
+    const note = (result) => { try { const log = (tnt.data.storage.moveLog ||= []); log.push({ at: new Date().toISOString().slice(0, 19), town, to, kind, row: Number(rowId), result }); log.splice(0, log.length - 10); tnt.core.storage.save(); } catch (e) { /* only for the report */ } };
+    const fail = (text, reason = text) => { note(text); issue('failed', { command: 'troops.withdraw', srcId: town, dstId: to, reason }); return { ok: false, text }; };
+    const call = async (url, init) => {
+        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+        try { const res = await fetch(url, { credentials: 'same-origin', signal: ctl.signal, ...init, headers: { 'X-Requested-With': 'XMLHttpRequest', ...(init?.headers || {}) } }); const text = await res.text(); keepToken(text); return text; }
+        catch (e) { return null; }
+        finally { clearTimeout(timer); }
+    };
+    const said = (text) => { const r = parseSendReply(String(text || '')); return r.text ? ` The game says: ${r.text}` : ''; };
+    let row = find(await fetchAbroad(town));
+    if (!row) return fail('those units are no longer in that town');
+    if (!row.withdraw) return fail('no withdraw button found in the game\'s window');
+    const common = () => ({ actionRequest: String(currentToken() ?? ''), currentCityId: String(town), backgroundView: 'city', templateView: 'relatedCities', ajax: '1' });
+    if (row.homeId !== to) {
+        if (!row.home || !row.home.towns.includes(to)) return fail('the game does not offer that town as their home town');
+        const body = new URLSearchParams({ action: 'transportOperations', function: 'changeHomeCityOfMilitary', ...row.home.fields, [row.home.select]: String(to), ...common() }).toString();
+        const reply = await call('/index.php', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }, body });
+        tnt.debug?.report?.('abroad: change home town', { town, to, sent: body.replace(/actionRequest=[^&]*/, 'actionRequest=x'), reply: String(reply).slice(0, 1500) });
+        row = find(await fetchAbroad(town));
+        if (row?.homeId !== to) return fail(`their home town was not changed, nothing was moved.${said(reply)}`, 'home not changed');
+    }
+    const query = new URLSearchParams(row.withdraw);
+    for (const [k, v] of Object.entries(common())) query.set(k, v);
+    const reply = await call(`/index.php?${query.toString()}`);
+    tnt.debug?.report?.('abroad: withdraw', { town, to, sent: row.withdraw, reply: String(reply).slice(0, 1500) });
+    const after = await fetchAbroad(town);
+    if (after && find(after)) return fail(`the units are still there.${said(reply)}`, 'still there');
+    note(after ? 'withdrawn' : 'sent, the town could not be read back');
+    issue('issued', { command: 'troops.withdraw', srcId: town, dstId: to });
+    afterOrder();
+    return { ok: true, checked: !!after };
+}
 function afterOrder() { try { tnt.ikariam.lastOrderAt = Date.now(); } catch (e) { /* only a hint: the departure time of the new movement */ } [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(refreshTroopsQ()).catch(() => {}); }, t)); return true; }
 const refreshFleetQ = serial(refreshFleet);
 const fetchBattleQ = serial(fetchBattle);
@@ -331,8 +411,8 @@ function closePortView() {
     } catch (e) { /* the view just stays open */ }
     return false;
 }
-// The real order. Unless dryRun === false nothing is sent: the body that WOULD be sent is returned instead.
-async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, dryRun = true }) {
+// The real order.
+async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields }) {
     const s = Number(srcId), d = Number(dstId), n = Number(ships);
     const fr = freighters === undefined ? undefined : Number(freighters);
     if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || !Number.isInteger(n) || n < 0 || (fr !== undefined && (!Number.isInteger(fr) || fr < 0)) || n + (fr || 0) <= 0) {
@@ -342,7 +422,6 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
     let body = null, text = '', result = null;
     for (let attempt = 0; attempt < 2; attempt++) {
         body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, freighters: fr, token: currentToken(), fields });
-        if (dryRun !== false) { issue('issued', { command: 'transport.send', srcId: s, dstId: d, ships: n, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body }; }
         try {
             // The server remembers the town of the latest request as the sending town. Our background reads (Trade Fleet, highscore, ...) use the
             // town on screen, so one of them between the dialog's route read and this order makes the server see "source = destination"
@@ -377,6 +456,7 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
             // Never observe the reply of another town: its header numbers belong to the town on screen and would be stored under the sender.
             if (onScreen) { if (feedGame(text)) setTimeout(closePortView, 600); else { try { tnt.ikariam.observer.observe(text); } catch (e) { /* our own data catches up at the next reply */ } } }
             result.onScreen = onScreen;
+            if (!onScreen) tnt.ikariam.townFacts?.spent(s, cargo, Date.now());
         }
         issue(result.ok ? 'issued' : 'failed', { command: 'transport.send', srcId: s, dstId: d, ships: n, ...(result.ok ? {} : { reason: result.text, key: result.key || null, head: text.slice(0, 200) }) });
         if (result.ok) afterSend();
@@ -387,9 +467,15 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
     }
 }
 
+// the town a reply's header says is selected (the game's town dropdown), or null
+function selectedTownOf(reply) {
+    const m = /"selectedCity"\s*:\s*"city_(\d+)"/.exec(String(reply));
+    return m ? Number(m[1]) : null;
+}
+
 // Station own troops in another own town (the game's "Deploy troops"). units: { s308: n } wanted counts; they are capped at what the game's own form
-// allows (so "all" can be asked for). Unless dryRun === false nothing is sent. Request recorded 2026-12-25 (game-mechanics.md "Deploying troops").
-async function deployTroops({ srcId, dstId, kind = 'army', units, dryRun = true }) {
+// allows (so "all" can be asked for). Request recorded 2026-12-25 (game-mechanics.md "Deploying troops").
+async function deployTroops({ srcId, dstId, kind = 'army', units, abroad = false }) {
     const s = Number(srcId), d = Number(dstId);
     if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || (kind !== 'army' && kind !== 'fleet') || !units || typeof units !== 'object') {
         issue('rejected', { command: 'troops.deploy', reason: 'invalid-input' });
@@ -413,11 +499,16 @@ async function deployTroops({ srcId, dstId, kind = 'army', units, dryRun = true 
         issue('failed', { command: 'troops.deploy', srcId: s, dstId: d, reason: 'deployment view not readable' });
         return { ok: false, text: why ? `the game says: ${why}` : 'deployment view not readable (no form in the reply; maybe no units at home there, open its Troops in town to refresh the table)' };
     }
+    // from a foreign town the form must be that town's own: never send if the game stayed on another town
+    if (abroad && selectedTownOf(rtext) !== s) {
+        issue('failed', { command: 'troops.deploy', srcId: s, dstId: d, reason: 'town not selected' });
+        tnt.debug?.report?.('troops: form not for the foreign town', { srcId: s, selected: selectedTownOf(rtext) });
+        return { ok: false, text: 'the game did not switch to that town, so nothing was sent' };
+    }
     if (!Object.keys(info.units).length) tnt.debug?.report?.('troops: deployment form without sliders', { kind, srcId: s, dstId: d, sample: (String(rtext).match(/cargo_[a-z]+_?\d*[\s\S]{0,300}/) || [String(rtext).slice(0, 1500)])[0].slice(0, 1500) });   // markup of the fleet form not recorded
     const { units: send, total, short } = clampUnits(units, info);
     if (total <= 0) return { ok: false, text: 'nothing to send (no units at home or not allowed)', info };
     let body = buildDeployBody({ srcId: s, dstId: d, kind, units: send, info, token: currentToken() });
-    if (dryRun !== false) { issue('issued', { command: 'troops.deploy', srcId: s, dstId: d, total, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body, units: send, total }; }
     let text = '', result = null;
     for (let attempt = 0; attempt < 2; attempt++) {
         body = buildDeployBody({ srcId: s, dstId: d, kind, units: send, info, token: currentToken() });
@@ -433,6 +524,160 @@ async function deployTroops({ srcId, dstId, kind = 'army', units, dryRun = true 
     }
     issue(result.ok ? 'issued' : 'failed', { command: 'troops.deploy', srcId: s, dstId: d, total, ...(result.ok ? {} : { reason: result.text, key: result.key || null, head: text.slice(0, 200) }) });
     if (result.ok) { result.units = send; result.total = total; result.short = short; result.atHome = Object.fromEntries(Object.entries(info.units).map(([c, u]) => [c, u.max])); if (Object.keys(short).length) tnt.debug?.report?.('troops: game allowed fewer than the table said', { srcId: s, dstId: d, short }); afterOrder(); }
+    return result;
+}
+
+// The form of a mission against another player's town (read-only), as the sending town sees it. Never changes anything in the game.
+async function readMission({ srcId, dstId, view }) {
+    const s = Number(srcId), d = Number(dstId);
+    if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || !Object.values(MISSIONS).flat().some(m => m.key === view)) return { ok: false, text: 'invalid order' };
+    let text = '', info = null;
+    for (let attempt = 0; attempt < 2 && !info; attempt++) {
+        try {
+            const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+            try { const r = await fetch(missionViewUrl({ srcId: s, dstId: d, view, token: currentToken() }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await r.text(); }
+            finally { clearTimeout(timer); }
+        } catch (e) { return { ok: false, text: 'the game did not answer' }; }
+        keepToken(text);   // a refused token comes back with a fresh one: try again with it
+        info = parseMissionView(text, view);
+        if (!info) await new Promise(r => setTimeout(r, 700));
+    }
+    if (!info || info.destinationCityId !== d || !Object.keys(info.units).length) {
+        const why = parseSendReply(text);
+        tnt.debug?.report?.(`missions: ${view} not readable`, { srcId: s, dstId: d, feedback: why.text, views: [...String(text).matchAll(/\["(changeView|changeHTML)",\s*\["([A-Za-z]+)"/g)].map(m => m[2]), tail: String(text).slice(-500) });
+        return { ok: false, unavailable: true, text: why.key ? `the game says: ${why.text}` : 'the game gave no form for this mission' };
+    }
+    // the units leave from the town the game has selected: never send if that is not the town asked for
+    if (selectedTownOf(text) !== s) { tnt.debug?.report?.('missions: form not for the town', { srcId: s, selected: selectedTownOf(text) }); return { ok: false, text: 'the game did not switch to that town, so nothing was sent' }; }
+    return { ok: true, info };
+}
+// Send a mission (Pillage, Occupy, Defend): the game's own form with these units and extra trade ships.
+async function sendMission({ srcId, dstId, view, units, ships = 0 }) {
+    let result = { ok: false, text: 'not sent' }, sent = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const read = await readMission({ srcId, dstId, view });
+        if (!read.ok) return read;
+        const info = read.info, { units: send, total, short } = clampUnits(units, info);
+        if (total <= 0) return { ok: false, text: 'no units of these are at home in that town' };
+        if (Object.keys(short).length) return { ok: false, text: 'the town has fewer units than asked for, so nothing was sent; drop again to see the numbers', short };
+        const needed = shipsNeeded(send, info);
+        if (needed > info.freeShips) return { ok: false, text: `the units need ${needed} trade ships, ${info.freeShips} are free` };
+        const extra = info.hasShips ? Math.max(0, Math.min(Math.floor(Number(ships) || 0), info.freeShips - needed)) : 0;
+        const body = buildMissionBody({ srcId: Number(srcId), view, units: send, ships: extra, info, token: currentToken() });
+        let text = '';
+        try {
+            const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+            try { const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body, signal: ctl.signal }); text = await res.text(); }
+            finally { clearTimeout(timer); }
+        } catch (e) { issue('failed', { command: 'mission.send', srcId, dstId, reason: 'request failed' }); return { ok: false, text: 'request failed (look in the Military window whether it went)' }; }
+        keepToken(text);
+        result = parseSendReply(text);
+        sent = { units: send, total, ships: extra + needed };
+        tnt.debug?.report?.('missions: last order sent', { view, body: body.replace(/(actionRequest=)[^&]*/, '$1***'), ok: result.ok, feedback: result.text });
+        if (!result.ok && result.badToken && /WRONG_REQUEST_ID/i.test(result.key || '') && attempt === 0) continue;
+        break;
+    }
+    issue(result.ok ? 'issued' : 'failed', { command: 'mission.send', srcId, dstId, view, ...(result.ok ? {} : { reason: result.text, key: result.key || null }) });
+    if (result.ok) { Object.assign(result, sent); afterOrder(); }
+    return result;
+}
+
+// The Barracks / Shipyard of one town, fetched like the game's own request but never shown: what each unit costs there and how long it takes.
+async function readTraining({ cityId, position, kind }) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    let text = '';
+    try { const r = await fetch(trainViewUrl({ cityId, position, kind, token: currentToken() }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await r.text(); }
+    catch (e) { return null; }
+    finally { clearTimeout(timer); }
+    keepToken(text);
+    const info = parseTrainView(text, kind);
+    const ok = trainFormOk(info, cityId);
+    if (ok && storeOwned(tnt.data.storage.city?.[cityId], kind, info.owned)) { try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ } }
+    tnt.debug?.report?.(ok ? 'training: last view read' : 'training: view not readable', { cityId, kind, hidden: info?.hidden ?? null, units: info?.units ?? null, sample: trainSample(text) });
+    return ok ? info : null;
+}
+// Order units in one town (the game's "Recruit" / "Build"). Spends resources.
+async function orderTraining({ cityId, position, kind = 'army', units }) {
+    const id = Number(cityId);
+    if (!Number.isInteger(id) || id <= 0 || (kind !== 'army' && kind !== 'fleet') || !units || !Object.values(units).some(n => n > 0)) return { ok: false, text: 'invalid order' };
+    let result = { ok: false, text: 'not sent' }, text = '', offered = {};
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const info = await readTraining({ cityId: id, position, kind });
+        if (!info) return { ok: false, text: 'the Barracks / Shipyard could not be read' };
+        if (Object.entries(units).some(([code, n]) => n > 0 && !info.units[code])) return { ok: false, text: 'a unit is not offered there' };
+        offered = info.units;
+        const body = buildTrainBody({ info, units, cityId: id, kind, token: currentToken() });
+        text = '';
+        try {
+            const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+            try { const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body, signal: ctl.signal }); text = await res.text(); }
+            finally { clearTimeout(timer); }
+        } catch (e) { return { ok: false, text: 'no answer; open that town\'s queue to see whether it was taken' }; }
+        keepToken(text);
+        result = parseOrderReply(text, kind);
+        if (!result.retry) break;
+    }
+    if (result.ok) {   // the order's reply is not read: take its cost off the stored stock
+        const cost = {};
+        for (const [code, n] of Object.entries(units)) {
+            const u = offered[code];
+            for (const [k, v] of Object.entries({ ...u?.cost, citizens: u?.citizens })) if (n > 0 && v > 0) cost[k] = (cost[k] || 0) + v * n;
+        }
+        tnt.ikariam.townFacts?.spent(id, cost, Date.now());
+    }
+    issue(result.ok ? 'issued' : 'failed', { command: 'training.order', cityId: id, kind, units, ...(result.ok ? {} : { reason: result.text }) });
+    tnt.debug?.report?.('training: order sent', { cityId: id, kind, units, ok: result.ok, text: result.text, ...(result.ok ? {} : { reply: trainSample(text) }) });
+    return result;
+}
+
+// The Town Hall / Tavern view of one town, fetched like the game's own request but never shown.
+async function fetchView(view, cityId, position) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    let text = '';
+    try { const r = await fetch(wineViewUrl({ view, cityId, position, token: currentToken() }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await r.text(); }
+    catch (e) { return ''; }
+    finally { clearTimeout(timer); }
+    keepToken(text);
+    return text;
+}
+const wineLevels = {};   // cityId -> the levels of its Tavern as last read: { perHour[], satPerWine[] }
+async function readTownHall(cityId, position) {
+    const v = viewOf(await fetchView('townHall', cityId, position), 'townHall');
+    const th = v ? parseTownHall(v.template, v.html) : null;
+    storeTownHall(tnt.data.storage.city?.[cityId], th);   // every view read updates the town; the caller redraws once when all are read
+    tnt.ikariam.townFacts?.townHall(cityId, th, Date.now(), true);
+    tnt.ikariam.townFacts?.population(cityId, th, Date.now());
+    return th;
+}
+// What the wine level is decided from: the town's Town Hall figures and its Tavern's levels. Read-only.
+async function readWine({ cityId, townHallPosition = 0, tavernPosition }) {
+    const townHall = await readTownHall(cityId, townHallPosition);
+    const form = parseWineForm(await fetchView('tavern', cityId, tavernPosition));
+    if (form) wineLevels[cityId] = form;
+    tnt.debug?.report?.('wine: town read', { cityId, townHall: townHall && { satisfaction: townHall.satisfaction, wineBonus: townHall.bonus?.wine, housing: townHall.housing, occupied: townHall.occupied }, levels: form?.max ?? null });
+    return { townHall, form };
+}
+// Serve a wine level in one town (the Tavern's "Cheers!"). Then the Town Hall is read again, so the new figures are the game's own.
+async function setWine({ cityId, townHallPosition = 0, tavernPosition, level }) {
+    const id = Number(cityId), slot = Number(tavernPosition);
+    if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(slot) || slot < 0 || !Number.isInteger(level) || level < 0) return { ok: false, text: 'invalid order' };
+    let result = { ok: false, text: 'not sent' };
+    for (let attempt = 0; attempt < 2; attempt++) {
+        let text = '';
+        try {
+            const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+            try { const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body: buildWineBody({ cityId: id, position: slot, level, token: currentToken() }), signal: ctl.signal }); text = await res.text(); }
+            finally { clearTimeout(timer); }
+        } catch (e) { return { ok: false, text: 'no answer; open that town\'s Tavern to see whether it was taken' }; }
+        keepToken(text);
+        result = parseWineReply(text);
+        if (!result.retry) break;
+    }
+    issue(result.ok ? 'issued' : 'failed', { command: 'wine.set', cityId: id, level, ...(result.ok ? {} : { reason: result.text }) });
+    const levels = wineLevels[id];
+    if (result.ok) tnt.ikariam.townFacts?.wine(id, { perHour: levels?.perHour[level], bonus: levels?.satPerWine[level] }, { source: 'order', at: Date.now(), batch: true });
+    if (result.ok) result.townHall = await readTownHall(id, townHallPosition);
+    tnt.debug?.report?.('wine: order sent', { cityId: id, level, ok: result.ok, text: result.text });
     return result;
 }
 
@@ -475,7 +720,15 @@ tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
     fleet: { refresh: refreshFleetQ, afterSend },
+    military: { readAbroad: serial(readAbroad), recallAbroad: serial(recallAbroad) },
     troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
+    // a mission read or order names the sending town: the server is told the town on screen again afterwards (never between read and order)
+    mission: {
+        read: serial(async (a) => { const r = await readMission(a); await backToTown(a.srcId); return r; }),
+        send: serial(async (a) => { const r = await sendMission(a); await backToTown(a.srcId); return r; }),
+    },
+    training: { read: serial(readTraining), order: serial(orderTraining) },
+    wine: { read: serial(readWine), set: serial(setWine) },
     battles: { list: () => fetchBattleQ('list'), report: (id) => fetchBattleQ('report', id), round: (id, n) => fetchBattleQ('round', `${id}:${n}`), last: () => fetchBattle.last || null },
     highscore: { search: serial(searchHighscore), last: () => searchHighscore.last || null },
     window: {

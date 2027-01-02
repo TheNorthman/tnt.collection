@@ -2,7 +2,6 @@
 // movements = { seenAt, fleets: [{ arriveAt (ms), to: {id,name}, other: {id,name}, cargo, loading, returning, ships, ... }] }
 // v2: arrival time is always read (dev.43); stored lists of an older shape are read again at once
 export const MOVEMENTS_VERSION = 2;
-export const MOVEMENT_MAX_AGE = 6 * 3600 * 1000;
 
 // Fleets carrying goods to town `cityId` that have not arrived yet, soonest first. key: only fleets with that resource.
 // Troop transports (soldiers, no goods) are listed for the town too, but never for a single resource. cityName matches troop rows without a town id.

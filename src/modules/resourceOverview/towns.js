@@ -1,0 +1,80 @@
+// towns.js: the one place the tables, the tooltips and the shipping dialog get their own towns from (step 4 of docs/architecture/api.md).
+// A town is its record with the API's figures laid over it: stock, storage capacity, production, buildings, Town Hall figures, wine,
+// happiness, growth, scientists, workers, the building queue, upgrade costs and the building views' figures come from tnt.ikariam.get.*; the record only answers for what the API has not seen. Nothing is copied
+// back into the record. Further figure groups move here one at a time.
+import { tnt } from '../../core/tnt.js';
+import { withFacts } from '../../shared/withFacts.js';
+import { buildingList } from '../../shared/buildingList.js';
+import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
+import { pruneCosts } from '../../shared/buildingCosts.js';
+
+const GOODS = ['wood', 'wine', 'marble', 'crystal', 'sulfur', 'population', 'citizens'];
+const last = new Map();   // id -> the object handed out last: the same object again while nothing changed, so callers can compare towns
+
+function same(a, b) {
+    const keys = Object.keys(b);
+    return Object.keys(a).length === keys.length && keys.every(k => a[k] === b[k] || (typeof b[k] === 'object' && a[k] && b[k] && JSON.stringify(a[k]) === JSON.stringify(b[k])));
+}
+
+// One drawing asks for the same towns hundreds of times and every answer of the API is a fresh copy, so the API is asked once per
+// run of the script: the answers are forgotten as soon as the current run ends, before anything new can arrive from the game.
+const asked = new Map();
+function figures(id) {
+    let f = asked.get(String(id));
+    if (!f) {
+        if (!asked.size) queueMicrotask(() => asked.clear());
+        const api = tnt.ikariam.get?.city;
+        asked.set(String(id), f = { res: api?.resources?.(id), prod: api?.production?.(id), wine: api?.wine?.(id), happiness: api?.happiness?.(id), queue: api?.buildQueue?.(id), scientists: api?.scientists?.(id), workers: api?.workers?.(id), buildings: api?.buildings?.(id), hall: api?.townHall?.(id), costs: api?.upgradeCosts?.(id)?.costs, views: api?.viewFigures?.(id) });
+    }
+    return f;
+}
+
+// Goods TNT sent from a town take the green "can be upgraded" mark away (shipping.js notes it on the record's building). The mark
+// stays off until the game shows that town again.
+function keepCleared(buildings, had, seenAt) {
+    for (const old of Object.values(had || {}).flat()) {
+        if (!(old?.clearedAt > seenAt)) continue;
+        const b = Object.values(buildings).flat().find(x => x.position === String(old.position));
+        if (b) b.upgradable = false;
+    }
+    return buildings;
+}
+
+function fromApi(id, record) {
+    if (!record) return record;
+    const { res, prod, wine, happiness, queue, scientists, workers, buildings, hall, costs, views } = figures(id);
+    const out = { ...record };
+    const put = (key, value) => { if (Number.isFinite(value)) out[key] = value; };
+    for (const k of GOODS) put(k, res?.[k]);
+    const max = Object.entries(res?.max || {}).filter(([, v]) => Number.isFinite(v));
+    if (max.length) out.capacity = { ...record.capacity, ...Object.fromEntries(max) };
+    put('max', res?.max?.wood);
+    put('resourceProduction', prod?.wood);
+    put('tradegoodProduction', prod?.tradegood);
+    if (buildings) {
+        out.buildings = keepCleared(buildingList(buildings.byType, TNT_BUILDING_DEFINITIONS.map(d => d.key)), record.buildings, buildings.observedAt);
+        out.hasConstruction = buildings.hasConstruction;
+    }
+    if (hall && !(record.townHall?.seenAt > hall.observedAt)) {
+        const { observedAt, stale, bonus, ...seen } = hall;
+        out.townHall = { ...record.townHall, ...seen, bonus: { ...record.townHall?.bonus, ...bonus }, seenAt: observedAt };
+    }
+    if (costs) {
+        // per building slot the newer sighting, without levels the building has reached meanwhile
+        const all = { ...record.buildingCosts };
+        for (const [pos, e] of Object.entries(costs)) if (!(all[pos]?.seenAt > e.seenAt)) all[pos] = e;
+        out.buildingCosts = pruneCosts(all, out.buildings);
+    }
+    for (const [key, { observedAt, ...seen }] of Object.entries(views || {})) {
+        if (record.viewFacts?.[key]?.seenAt > observedAt) continue;
+        out.viewFacts = { ...out.viewFacts, [key]: { ...record.viewFacts?.[key], ...seen, seenAt: observedAt } };
+    }
+    withFacts(out, wine, happiness, queue, scientists, workers);
+    const old = last.get(String(id));
+    if (old && same(old, out)) return old;
+    last.set(String(id), out);
+    return out;
+}
+
+export const town = (id) => fromApi(id, tnt.data?.storage?.city?.[id]);
+export const towns = () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, record]) => [id, fromApi(id, record)]));

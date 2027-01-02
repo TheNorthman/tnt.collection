@@ -1,8 +1,9 @@
 import { tnt } from '../../core/tnt.js';
 import { parseHighscoreHtml } from '../../ikariam/highscoreView.js';
-import { bar, segBar, zoneBar } from '../../shared/tipFormat.js';
+import { bar, segBar, zoneBar, tip, frame } from '../../shared/tipFormat.js';
 import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
 import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MULTI_MAX, lookupHost, parseSiteLists, DEFAULT_LISTS, LISTS_URL, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
+import { quarters, BOX_ORDER } from '../../shared/mapBox.js';
 import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, lootSplit, sorted as sortedBattles, withPlayer, tally, prune as pruneBattles } from '../../shared/battles.js';
 import { resolveSpyTarget, occupationKinds } from '../../shared/spyTarget.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
@@ -13,7 +14,7 @@ import { mergeSpies } from '../../ikariam/spyView.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
-import { newRecord, observeCityView, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, awayStatus, describe, islandPlayerRefs, observeScores, SCORE_FIELDS, observeHighscore, reconcileRenames, rekey, recKey, findRecord, idOf } from '../../shared/playerTrack.js';
+import { newRecord, observeCityView, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, awayStatus, describe, islandPlayerRefs, occupierRefs, townOwnerByName, observeOccupation, observeScores, SCORE_FIELDS, observeHighscore, reconcileRenames, rekey, recKey, findRecord, idOf, STATE_STYLE } from '../../shared/playerTrack.js';
 // playerTracker: follow other players and see how they change over time (a leech who barely donates, a rival growing).
 //  - pick: a star next to the player's name in the mine dialog's "Other players on this island" table
 //  - record: passive. Every time an island view or mine dialog comes through (no extra game requests) the tracked player's towns on that
@@ -53,11 +54,35 @@ export function isTracked(name) { return !!find(name); }
 function mergeSameIds() {
     try { const moved = Object.entries(db()).filter(([k, r]) => k !== rk(r)).length; if (!moved) return; fixKeys(); save(); tnt.core.bus.emit('playerTracker:changed', { events: moved }, 'playerTracker'); } catch (e) { /* ignore */ }
 }
+// Occupation rows of the Town News name the town the attackers came from. The owner of that town is looked up (island on screen, towns on the records);
+// that player is followed and gets rec.occupies['n:<town>']. Unresolved rows stay in pt.occNews and are tried again at every island view.
+function resolveOccNews(island, incoming) {
+    const pt = tnt.data.storage.playerTracker, list = (pt.occNews ||= []);
+    for (const it of incoming || []) { const id = `${it.date}|${it.town}|${it.from}`; if (!list.some(x => x.id === id)) list.push({ id, kind: it.kind, town: it.town, from: it.from, date: it.date }); }
+    if (list.length > 60) list.splice(0, list.length - 60);
+    const ignored = (pt.ignored ||= {}); let n = 0;
+    for (const it of list) {
+        if (it.by) continue;
+        const who = townOwnerByName(db(), island, it.from); if (!who) continue;
+        const me = Object.values(db()).find(r => r.self);
+        if (me && (who.id && idOf(me) ? who.id === idOf(me) : key(who.name) === key(me.name))) { it.by = { me: true }; n++; continue; }
+        const ref = { id: who.id, name: who.name };
+        let rec = findRecord(db(), ref);
+        if (!rec) {
+            if (ignored[refKey(ref)] || ignored[key(ref.name)]) { it.by = { ignored: true }; continue; }
+            rec = Object.assign(newRecord(who.name, Date.now(), who.id ? numId(who.id) : null), { auto: true, viaOccupation: true }); db()[rk(rec)] = rec;
+        }
+        (rec.occupies ||= {})['n:' + it.town] = { town: it.town, kind: it.kind, from: it.from, news: it.date, source: 'news', seen: Date.now() };
+        it.by = { id: who.id, name: who.name }; n++;
+    }
+    if (n) { save(); tnt.core.bus.emit('playerTracker:changed', { events: n }, 'playerTracker'); }
+}
 function observeNow() {
     ensureIkaLists();
     setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, 20000);
     mergeSameIds();
     const island = tnt.ikariam.get.island.current();
+    try { if ((tnt.data.storage.playerTracker.occNews || []).some(x => !x.by)) resolveOccNews(island, null); } catch (e) { /* ignore */ }
     if (!island) return;
     // a player who renamed himself keeps his record: the game's player id (island town owner, mine table profile link) finds him again
     try {
@@ -95,10 +120,25 @@ function observeNow() {
             db()[rk(rec)] = rec;
         }
     }
+    // whoever occupies a town on this island is followed, on any island (an occupier is often a stranger), unless he is us or was stopped on purpose
+    let occChanged = 0;
+    try {
+        const ignored = (tnt.data.storage.playerTracker.ignored ||= {});
+        for (const ref of occupierRefs(island)) {
+            const me = Object.values(db()).find(r => r.self);
+            if (me && (ref.id && idOf(me) ? ref.id === idOf(me) : key(ref.name) === key(me.name))) continue;
+            if (findRecord(db(), ref) || ignored[refKey(ref)] || ignored[key(ref.name)]) continue;
+            if (!ref.id && !ref.name) continue;
+            const rec = Object.assign(newRecord(ref.name || ('#' + ref.id), Date.now(), ref.id ? numId(ref.id) : null), { auto: true, viaOccupation: true });
+            if (ref.allyTag) rec.allyTag = ref.allyTag;
+            db()[rk(rec)] = rec; occChanged++;
+        }
+    } catch (e) { tnt.core.debug.warn(`[TNT] playerTracker occupiers failed: ${e && e.message}`, 1); }
     const recs = Object.values(db());
     if (!recs.length) return;
-    let changed = 0;
+    let changed = occChanged;
     for (const rec of recs) {
+        try { changed += observeOccupation(rec, island); } catch (e) { /* ignore */ }
         changed += observeIsland(rec, island);
         if (island.mine) changed += observeMine(rec, island.mine, island);
     }
@@ -255,7 +295,6 @@ function box(rec) {
 let nav = { v: 'dash' };   // { v: 'dash' } | { v: 'messages' } | { v: 'island', id } | { v: 'player', name } | { v: 'battles' } | { v: 'battle', key }
 const ownIslandIds = () => new Set(Object.values(tnt.data.storage.city || {}).map(c => c && c.islandId).filter(Boolean));
 const PALETTE = ['#8fb8e0', '#f2c744', '#c79ee0', '#ea9b6b', '#7fd0cf', '#e0a0b8', '#b5c97a', '#a5a5d8'];
-const STATE_STYLE = { '?': { c: '#8a7a5a', bg: '#EFE6CC', t: '?' }, friend: { c: '#1d7a1d', bg: '#DDF0D0', t: 'friend' }, neutral: { c: '#5d6670', bg: '#E4E7EA', t: 'neutral' }, enemy: { c: '#b52a2a', bg: '#F6D6D2', t: 'enemy' } };
 // vacation / inactive badge from the island view's town status (shown next to the name; the frame is dimmed a little)
 const awayTip = (rec) => { const a = awayStatus(rec); if (!a) return '';
     return esc(`On ${a.kind} (the whole account, seen on one of his towns). ${a.since ? 'Seen changing to this ' + ago(a.since) + ' ago' : 'Already so when first seen'}; last seen ${ago(a.seen)} ago.`); };
@@ -917,16 +956,19 @@ function onMapMouse(e) {
     } else if (e.type === 'mouseup') mapDrag = null;
 }
 
+// the followed players' towns the map draws: a player unticked in the legend (rec.mapHidden) is left out
+const mapShown = (w) => w.towns.filter(t => !find(t.pn)?.mapHidden);
 function mapLegend(w, own, recs) {
     const sw = (css, text, extra = '') => `<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><span style="display:inline-block;flex:none;width:11px;height:11px;box-sizing:border-box;${css}"></span><span>${text}${extra}</span></div>`;
     const byState = {};
-    w.towns.forEach(t => { const r = find(t.pn), st = r ? stateOf(r) : '?'; byState[st] = (byState[st] || 0) + 1; });
+    mapShown(w).forEach(t => { const r = find(t.pn), st = r ? stateOf(r) : '?'; byState[st] = (byState[st] || 0) + 1; });
     const rows = Object.values(recs).map(r => ({ r, n: w.towns.filter(t => t.pn === r.name.toLowerCase()).length })).filter(x => x.n).sort((a, b) => b.n - a.n);
     return `<b>Legend</b>
-      ${sw('background:#bcd9f2', 'Island with players')}${sw('border:2px solid #1b8f1b;border-radius:50%', `Your towns (${own.length})`)}
+      ${sw('background:#bcd9f2', 'Island with players')}${sw('border:2px solid #19c519', `Island with your towns (${own.length})`)}
       <div style="margin-top:4px;color:${COLOR.dim}">Followed players' towns</div>
       ${['friend', 'neutral', 'enemy', '?'].map(k => sw(`background:${STATE_STYLE[k].c};border:1px solid #000`, k === '?' ? 'status not set' : STATE_STYLE[k].t, ` <span style="color:${COLOR.dim}">${byState[k] || 0}</span>`)).join('')}
-      ${rows.length ? `<div style="margin-top:4px;color:${COLOR.dim}">Players on the map</div>${rows.map(({ r, n }) => sw(`background:${STATE_STYLE[stateOf(r)].c};border:1px solid #000`, `<a class="tntPtGo" data-go-player="${esc(rk(r))}">${esc(r.name)}</a>${r.allyTag ? ` <span style="color:${COLOR.dim}">[${esc(r.allyTag)}]</span>` : ''}`, ` <span style="color:${COLOR.dim}">${n}</span>`)).join('')}` : ''}
+      <div style="color:${COLOR.dim}">A box split in four: players with different statuses on that island.</div>
+      ${rows.length ? `<div style="margin-top:4px;color:${COLOR.dim}">Players on the map (untick to hide)</div>${rows.map(({ r, n }) => `<div style="display:flex;align-items:center;gap:4px;${r.mapHidden ? 'opacity:.5;' : ''}"><input type="checkbox" class="tntMapShow" data-show-name="${esc(rk(r))}" title="Show this player on the map" style="margin:0;flex:none"${r.mapHidden ? '' : ' checked'} />${sw(`background:${STATE_STYLE[stateOf(r)].c};border:1px solid #000`, `<a class="tntPtGo" data-go-player="${esc(rk(r))}">${esc(r.name)}</a>${r.allyTag ? ` <span style="color:${COLOR.dim}">[${esc(r.allyTag)}]</span>` : ''}`, ` <span style="color:${COLOR.dim}">${n}</span>`)}</div>`).join('')}` : ''}
       <div style="margin-top:6px;color:${COLOR.dim}">World data loaded ${ago(w.at)} ago (may lag the game). Click an island for its players. Change a player's status in the player view to recolour.</div>`;
 }
 // the side panel for a clicked island: every player and town there (from the world data kept in memory), ours and followed players marked
@@ -946,6 +988,33 @@ function mapIsland(n, w, own, recs) {
       ${players.length ? players.map(p => { const r = find(p.pn); const c = r ? STATE_STYLE[stateOf(r)].c : '#999'; return `<div style="margin:3px 0;padding-left:6px;border-left:4px solid ${c}"><b>${r ? `<a class="tntPtGo" data-go-player="${esc(rk(r))}">${esc(r.name)}</a>` : esc(p.pn)}</b>${p.a ? ` <span style="color:${COLOR.dim}">[${esc(p.a)}]</span>` : ''}${r ? ` <span style="color:${c}">${STATE_STYLE[stateOf(r)].t}</span>` : ''}<div style="color:${COLOR.dim}">${p.towns.map(t => `${esc(t.cn)} L${t.l ?? '?'}`).join(', ')}</div></div>`; }).join('') : '<div style="color:' + COLOR.dim + '">Nobody known on this island.</div>'}`;
 }
 
+// the tooltip of an island box on the world map: every followed player there, grouped and coloured by status, plus your towns
+function mapTip(n) {
+    const root = tnt.data.storage.playerTracker || {}, w = root.world;
+    if (!w) return '';
+    const x = Math.floor(n / 100), y = n % 100;
+    const here = mapShown(w).filter(t => t.x === x && t.y === y);
+    const hidden = w.towns.filter(t => t.x === x && t.y === y).length - here.length;
+    const mine = Object.values(tnt.data.storage.city || {}).filter(c => { const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || '')); return m && +m[1] === x && +m[2] === y; });
+    const players = new Map();
+    here.forEach(t => { const r = find(t.pn), k = r ? rk(r) : t.pn; const o = players.get(k) || { r, name: r ? r.name : t.pn, ally: (r && r.allyTag) || t.a, towns: [] }; o.towns.push(t); players.set(k, o); });
+    const st = (p) => (p.r ? stateOf(p.r) : '?');
+    const sum = (list) => list.reduce((a, p) => a + p.towns.length, 0);
+    const groups = BOX_ORDER.map(k => ({ k, list: [...players.values()].filter(p => st(p) === k).sort((a, b) => b.towns.length - a.towns.length) })).filter(g => g.list.length);
+    const frames = groups.map(({ k, list }) => frame(`<span style="color:${STATE_STYLE[k].c}">&#9632; ${k === '?' ? 'status not set' : STATE_STYLE[k].t} &middot; ${sum(list)} town${sum(list) === 1 ? '' : 's'}</span>`,
+        list.map(p => `<div style="margin:1px 0 3px;padding-left:6px;border-left:4px solid ${STATE_STYLE[k].c};white-space:normal;">${p.r ? awayPre(p.r) : ''}<b style="color:${STATE_STYLE[k].c} !important">${esc(p.name)}</b>${p.ally ? ` <span style="color:${COLOR.dim}">[${esc(p.ally)}]</span>` : ''}<div style="font-size:11px">${p.towns.sort((a, b) => (b.l || 0) - (a.l || 0)).map(t => `<span style="white-space:nowrap">${esc(t.cn)} <b>${t.l ?? '?'}</b></span>`).join(', ')}</div></div>`).join('')));
+    const others = mapIslands && mapIslands[n] ? mapIslands[n].filter(([pn]) => !find(pn)).length : 0;
+    const isl = (tnt.data.storage.island || {})[`${x}:${y}`];
+    return tip({
+        minWidth: 280, title: `Island [${x}:${y}]`, titleSub: `${luxOfCoords(x, y)}${esc((isl && isl.name) || '')}`,
+        tag: `${here.length} followed town${here.length === 1 ? '' : 's'}`,
+        extraBars: groups.length > 1 ? [segBar({ segs: groups.map(g => ({ n: sum(g.list), color: STATE_STYLE[g.k].c })) })] : [],
+        chipLines: frames.map(f => [f]),
+        notes: [mine.length ? `<span style="color:#1b8f1b">Your towns here: ${mine.map(c => esc(c.name)).join(', ')}</span>` : '', others ? `${others} more town${others === 1 ? '' : 's'} of players you do not follow.` : '', hidden ? `${hidden} town${hidden === 1 ? '' : 's'} of players hidden on the map.` : '', 'Click for the full list.'],
+        footer: `World data ${ago(w.at)} old`
+    });
+}
+
 function mapView() {
     const root = tnt.data.storage.playerTracker || {}, w = root.world, recs = db();
     const own = [];
@@ -956,10 +1025,19 @@ function mapView() {
         const occ = w.occupied.map(n => `<rect x="${Math.floor(n / 100) * C}" y="${(n % 100) * C}" width="${C - 1}" height="${C - 1}" fill="#bcd9f2"/>`).join('');
         const axis = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map(n => `<text x="${n * C}" y="-1" font-size="6" fill="#8a7a5a" text-anchor="middle">${n}</text><text x="-1" y="${n * C + 2}" font-size="6" fill="#8a7a5a" text-anchor="end">${n}</text>`).join('');
         const sel = mapSel != null ? `<rect x="${Math.floor(mapSel / 100) * C - 1.5}" y="${(mapSel % 100) * C - 1.5}" width="${C + 2}" height="${C + 2}" fill="none" stroke="#e08a00" stroke-width="1.6"/>` : '';
-        const col = (r) => (r ? STATE_STYLE[stateOf(r)].c : '#888');
-        const dots = w.towns.map(t => { const r = find(t.pn); return `<rect x="${t.x * C - 1}" y="${t.y * C - 1}" width="${C + 1}" height="${C + 1}" fill="${col(r)}" stroke="#000" stroke-width=".6"><title>${esc(r ? r.name : t.pn)}: ${esc(t.cn)} L${t.l ?? '?'} [${t.x}:${t.y}]${t.a ? ' ' + esc(t.a) : ''}</title></rect>`; }).join('');
-        const mine = own.map(o => `<circle cx="${o.x * C + C / 2}" cy="${o.y * C + C / 2}" r="${C}" fill="none" stroke="#1b8f1b" stroke-width="1.6"><title>Your town ${esc(o.name)} [${o.x}:${o.y}]</title></circle>`).join('');
-        svg = `<svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:min(100%,calc(100vh - 215px));aspect-ratio:1/1;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:2px auto;cursor:grab;touch-action:none">${occ}${axis}${sel}${mine}${dots}</svg>
+        // one box per island; players with different statuses split it into four coloured quarters
+        const isl = new Map();
+        mapShown(w).forEach(t => { const k = t.x * 100 + t.y; if (!isl.has(k)) isl.set(k, []); isl.get(k).push(t); });
+        const dots = [...isl.values()].map(towns => {
+            const list = towns.map(t => { const r = find(t.pn); return { t, r, st: r ? stateOf(r) : '?' }; });
+            const x = towns[0].x * C - 1, y = towns[0].y * C - 1, S = C + 1, h = S / 2;
+            const q = quarters(list.map(e => e.st));
+            const fill = q ? q.map((k, i) => `<rect x="${x + (i % 2) * h}" y="${y + Math.floor(i / 2) * h}" width="${h}" height="${h}" fill="${STATE_STYLE[k].c}"/>`).join('') : '';
+            return `<g data-misl="${towns[0].x * 100 + towns[0].y}">${fill}<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${q ? 'transparent' : STATE_STYLE[list[0].st].c}" stroke="#000" stroke-width=".6"/></g>`;
+        }).join('');
+        // islands with a town of ours: a green border on the island's square (drawn over the boxes, so a neighbour cannot hide it)
+        const mine = [...new Set(own.map(o => o.x * 100 + o.y))].map(n => `<rect x="${Math.floor(n / 100) * C - 1}" y="${(n % 100) * C - 1}" width="${C + 1}" height="${C + 1}" fill="none" stroke="#19c519" stroke-width="1.8" data-misl="${n}"/>`).join('');
+        svg = `<svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:min(100%,calc(100vh - 215px));aspect-ratio:1/1;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:2px auto;cursor:grab;touch-action:none">${occ}${axis}${dots}${mine}${sel}</svg>
           `;
     }
     const wait = w && Date.now() - w.at < IKA_WAIT;
@@ -1123,8 +1201,8 @@ const dashSpies = () => {
     // the enemy towns with spies in them, and from which of my towns they were sent
     const targets = {};
     for (const id of ids) for (const m of (st.homes[id].missions || [])) {
-        const t = (targets[m.targetId] ||= { id: m.targetId, town: m.town, x: m.x, y: m.y, owner: '', ally: '', status: '', from: [], total: 0, at: 0 });
-        t.town = t.town || m.town; if (m.x != null) { t.x = m.x; t.y = m.y; } if (m.owner) { t.owner = m.owner; t.ally = m.ally || t.ally; } if (m.status && m.at >= t.at) t.status = m.status;
+        const t = (targets[m.targetId] ||= { id: m.targetId, town: m.town, x: m.x, y: m.y, owner: '', ally: '', from: [], total: 0, at: 0 });
+        t.town = t.town || m.town; if (m.x != null) { t.x = m.x; t.y = m.y; } if (m.owner) { t.owner = m.owner; t.ally = m.ally || t.ally; }
         t.from.push({ id, name: names[id] || `town ${id}`, n: m.count || 0 }); t.total += m.count || 0; t.at = Math.max(t.at, m.at || 0);
     }
     // owner, coordinates and name of each target town by its id (an occupied town of ours has no owner in the Hideout list)
@@ -1138,9 +1216,9 @@ const dashSpies = () => {
     });
     spyResolved = Object.values(targets).map(t => `${t.id} ${t.town} owner="${t.owner || ''}" xy=${t.x}:${t.y}${t.occupied ? ' occupied ' + (t.how || []).join('+') : ''}`);
     const list = Object.values(targets).sort((a, b) => b.total - a.total || String(a.town).localeCompare(String(b.town)));
-    const rows = list.map(t => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ''}<b>${esc(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ''}${t.occupied ? ` <span style="color:#b52a2a" title="A town you occupy; it still belongs to its owner. Land or sea is read from your won battles there (a pillage does not occupy); the game's Military window has the exact tables.">occupied by you${t.how && t.how.length ? ` (${t.how.join(' + ')})` : ''}</span>` : ''}</td><td>${t.owner ? (find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc(rk(find(t.owner)))}">${esc(t.owner)}</a>` : esc(t.owner)) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc(t.ally)}]</span>` : ''}</td><td class="r"><b>${fmt(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map(f => `${luxOfCity(f.id)}${esc(f.name)} <b>${f.n}</b>`).join('<br>')}</td><td style="color:${COLOR.dim};white-space:normal">${esc(t.status || '')}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join('');
+    const rows = list.map(t => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ''}<b>${esc(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ''}${t.occupied ? ` <span style="color:#b52a2a" title="A town you occupy; it still belongs to its owner. Land or sea is read from your won battles there (a pillage does not occupy); the game's Military window has the exact tables.">occupied by you${t.how && t.how.length ? ` (${t.how.join(' + ')})` : ''}</span>` : ''}</td><td>${t.owner ? (find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc(rk(find(t.owner)))}">${esc(t.owner)}</a>` : esc(t.owner)) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc(t.ally)}]</span>` : ''}</td><td class="r"><b>${fmt(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map(f => `${luxOfCity(f.id)}${esc(f.name)} <b>${f.n}</b>`).join('<br>')}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join('');
     const body = list.length
-        ? `<table class="tntFlex"><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Status</th><th>Seen</th></tr>${rows}</table>`
+        ? `<table class="tntFlex"><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Seen</th></tr>${rows}</table>`
         : `<div style="color:${COLOR.dim}">None of your spies are in a foreign town (as last seen).</div>`;
     const oldest = Math.min(...ids.map(id => st.homes[id].at || Date.now()));
     return foldBox('spies', 'Spies abroad', `(${fmt(list.length)} town${list.length === 1 ? '' : 's'}, ${fmt(sum('abroad'))} spies; at home ${fmt(sum('home'))} of ${fmt(sum('capacity'))})`, `${body}<div style="margin-top:3px;font-size:10.5px;color:${COLOR.dim}">Hideouts read: ${ids.length} of ${ownCount || '?'} towns, oldest ${ago(oldest)} ago. Open a Hideout or a mission window to refresh.</div>`);
@@ -1158,7 +1236,6 @@ export function panelHtml() {
     if (nav.v === 'player') { const rec = navRec(); if (rec) return `${STYLE}<div class="tntPlayers" style="width:100%">${playerDetail(rec)}</div>`; nav = { v: 'dash' }; }
     return `${STYLE}${dashboard(recs)}`;
 }
-export function setNav(n) { nav = n; }
 export function optionsHtml() {
     return `<div class="tntBox"><div class="content" style="padding:6px 8px;">The player tracker, spy and donation data are in the <a class="tntPtGo" data-open-ic="1">Intelligence Center</a> (the eye button next to Refresh in the TNT panel).</div></div>`;
 }
@@ -1569,6 +1646,7 @@ export const playerTrackerModule = {
         try { hsReset(); } catch (e) { /* ignore */ }
         try { ensureIkaLists(); } catch (e) { /* ignore */ }
         setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, 40000);
+        ctx.bus.on('townNews:occupations', (e) => { try { resolveOccNews(tnt.ikariam.get.island.current(), e.payload.items); } catch (err) { /* ignore */ } });
         ctx.bus.on('ikariam:foreignCity.seen', (e) => {
             try {
                 const v = e.payload; lastForeign = { town: v.city && v.city.name, owner: v.city && v.city.ownerName, buildings: (v.buildings || []).length, at: Date.now() };
@@ -1582,6 +1660,8 @@ export const playerTrackerModule = {
         tnt.debug?.probe?.('spies: targets', () => Object.values(sstore().homes || {}).flatMap(h => (h.missions || []).map(m => `${m.targetId} ${m.town} owner="${m.owner || ''}" xy=${m.x}:${m.y} count=${m.count}${m.fromMission ? ' (mission window)' : ''}`)));
         tnt.debug?.probe?.('foreign city view: last seen', () => lastForeign || 'none yet (open a foreign town, for example an occupied port)');
         setTimeout(mergeSameIds, 2500);
+        // the island of a freshly loaded page is announced before this module listens: look at it once now
+        setTimeout(() => { try { observeNow(); } catch (e) { tnt.core.debug.warn(`[TNT] playerTracker first look failed: ${e && e.message}`, 1); } }, 1500);
         ctx.bus.on('ikariam:island.refreshed', () => { try { observeNow(); } catch (e) { tnt.core.debug.warn(`[TNT] playerTracker failed: ${e && e.message}`, 1); } });
         ctx.bus.on('ikariam:player.details.seen', (e) => {
             try { const rec = findRecord(db(), { id: e.payload.ownerId, name: e.payload.ownerName }); if (rec && observeScores(rec, e.payload)) { save(); tnt.core.bus.emit('playerTracker:changed', { events: 1 }, 'playerTracker'); } }
@@ -1625,6 +1705,7 @@ export const playerTrackerModule = {
         // opening or closing a folded part (details) changes the height: the game resizes its window and its own scrollbar to the new content
         document.addEventListener('toggle', (e) => { try { if (e.target && e.target.closest && e.target.closest('#TNTPlayers')) { tnt.ikariam.do.window.refit(); const sc = scrollerOf(e.target); if (sc) sc.dispatchEvent(new Event('scroll')); } } catch (err) { /* ignore */ } }, true);
         document.addEventListener('mouseover', (e) => { const el = e.target && e.target.closest && e.target.closest('[data-btip]'); if (!el) return; try { tnt.tooltip.showFor(el, tnt.tooltip.foreignBuildingTip(JSON.parse(decodeURIComponent(el.getAttribute('data-btip')))), e); } catch (err) { /* no tooltip */ } }, true);
+        document.addEventListener('mouseover', (e) => { const el = e.target && e.target.closest && e.target.closest('[data-misl]'); if (!el) return; try { tnt.tooltip.showFor(el, mapTip(Number(el.getAttribute('data-misl'))), e); } catch (err) { tnt.core.debug.warn(`[TNT] map tooltip failed: ${err && err.message}`, 1); } }, true);
         document.addEventListener('wheel', onMapWheel, { capture: true, passive: false });
         ['mousedown', 'mousemove', 'mouseup'].forEach(n => document.addEventListener(n, onMapMouse, true));
         document.addEventListener('dragstart', onDrag, true); document.addEventListener('dragover', onDrag, true); document.addEventListener('drop', onDrag, true); document.addEventListener('dragend', onDrag, true);
@@ -1643,6 +1724,7 @@ export const playerTrackerModule = {
         tnt.debug?.probe?.('players: record keys', () => { const e = Object.entries(db()); return { records: e.length, keyedById: e.filter(([k]) => k.startsWith('id:')).length, waitingForId: e.filter(([k]) => k.startsWith('name:')).map(([, r]) => r.name), keyMismatch: e.filter(([k, r]) => k !== rk(r)).length, renamed: e.filter(([, r]) => (r.aliases || []).length).map(([k, r]) => `${k}: ${(r.aliases || []).join(', ')} -> ${r.name}`) }; });
         tnt.debug?.probe?.('me: own player', () => { const me = Object.values(db()).find(r => r.self); return me ? { name: me.name, towns: Object.keys(me.towns || {}).length, ikaPoints: me.ikaMap ? (me.ikaMap.donate || []).length : null } : null; });
         tnt.debug?.probe?.('highscore: per player', () => Object.values(db()).map(r => { const m = (x) => (x ? `${Math.round((Date.now() - x) / 60000)} min ago` : null); return { name: r.name, self: !!r.self, scan: m(r.hsScanAt), tryAt: m(r.hsTryAt), retried: !!r.hsRetried, dueCats: HS_TYPES.filter(t => Date.now() - ((r.hsCat || {})[t] ?? r.hsScanAt ?? 0) >= hsReread()).length, cats: Object.keys(r.highscore || {}).length }; }));
+        tnt.debug?.probe?.('islands: occupied towns', () => { const isl = tnt.ikariam.get.island.current(); const rawIsl = tnt.ikariam.get.island.rawCities(); return { island: isl && isl.name, parsedOccupiers: (isl && isl.cities || []).filter(c => c.occupier).map(c => ({ town: c.name, owner: c.ownerName, occupier: c.occupier })), rawEntriesWithOccup: rawIsl.flagged, cityKeys: rawIsl.keys, ignored: Object.keys(tnt.data.storage.playerTracker.ignored || {}), news: (tnt.data.storage.playerTracker.occNews || []), tracked: Object.values(db()).filter(r => r.occupies).map(r => ({ name: r.name, id: idOf(r), occupies: r.occupies })) }; });
         tnt.debug?.probe?.('players: town status', () => { const c = {}; let away = 0; Object.values(db()).forEach(r => { Object.values(r.towns || {}).forEach(t => { c[t.state || '(normal)'] = (c[t.state || '(normal)'] || 0) + 1; }); if (awayStatus(r)) away++; }); return { townStates: c, playersAway: away }; });
         tnt.debug?.probe?.('online data: state', () => { const pt = tnt.data.storage.playerTracker || {}, t = (x) => (x ? `${Math.round((Date.now() - x) / 60000)} min ago` : null); return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, highscoreAuto: { lists: pt.hsAutoN || 0, error: pt.hsAutoErr || null, tried: t(pt.hsAutoTry), playersDone: Object.values(db()).filter(r => r.hsScanAt && Date.now() - r.hsScanAt < IKA_DAY).length, log: pt.hsAutoLog || [] }, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter(r => r.ikaMap).length }; });
         tnt.debug?.probe?.('highscore: menu link', () => { const a = hsLink(); return a ? a.outerHTML.slice(0, 500) : 'no link found'; });
@@ -1733,6 +1815,7 @@ function onClick(e) {
     const mapSvg = t.closest('.tntMapSvg');
     if (mapSvg) {
         e.preventDefault();
+        tnt.tooltip.hide();   // the box under the cursor is redrawn, so no mouseout would close its tooltip
         if (mapDownAt && Math.abs(e.clientX - mapDownAt.x) + Math.abs(e.clientY - mapDownAt.y) > 5) return;   // it was a drag
         const r = mapSvg.getBoundingClientRect();
         const gx = Math.floor((mapVb.x + (e.clientX - r.left) / r.width * mapVb.w) / 7), gy = Math.floor((mapVb.y + (e.clientY - r.top) / r.height * mapVb.w) / 7);
@@ -1740,6 +1823,8 @@ function onClick(e) {
         rerender();
         return;
     }
+    const show = t.closest('.tntMapShow');
+    if (show) { const r = recOf(show.getAttribute('data-show-name')); if (r) { if (show.checked) delete r.mapHidden; else r.mapHidden = true; save(); rerender(); } return; }
     if (t.closest('.tntMapClear')) { e.preventDefault(); mapSel = null; rerender(); return; }
     const zoomBtn = t.closest('.tntMapZoom');
     if (zoomBtn) { e.preventDefault(); const sv = document.querySelector('.tntMapSvg'); if (sv) { const f = Number(zoomBtn.getAttribute('data-zoom')); if (f) mapZoomAt(sv, f); else mapSetView(sv, -4, -4, MAP_FULL); } return; }
@@ -1786,7 +1871,7 @@ function onClick(e) {
     if (chip || setBtn) {
         e.preventDefault(); e.stopPropagation();
         const rec = recOf((chip || setBtn).getAttribute('data-state-name'));
-        if (rec) { rec.state = setBtn ? setBtn.getAttribute('data-set-state') : nextState(stateOf(rec)); save(); rerender(); }
+        if (rec) { rec.state = setBtn ? setBtn.getAttribute('data-set-state') : nextState(stateOf(rec)); save(); tnt.core.bus.emit('playerTracker:changed', { events: 1 }, 'playerTracker'); rerender(); }
         return;
     }
     const hsR = t.closest('[data-hs-refresh]');

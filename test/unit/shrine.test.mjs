@@ -12,5 +12,5 @@ test('shrine: chosen town and deity from the selects, since date from the text, 
     const root = { querySelectorAll: () => [
         li(select('13201', 'Svendborg'), select('2', 'Dionysus'), 'Svendborg Pan Dionysus Tyche Worshipping since: 12.12.2026 10:00'),
         li(select('0', 'You haven’t selected a town.'), select('0', 'x'), 'nothing') ] };
-    assert.deepEqual(parseShrine(root), [{ city: 'Svendborg', god: 'Dionysus', since: '12.12.2026 10:00' }]);
+    assert.deepEqual(parseShrine(root), [{ cityId: 13201, city: 'Svendborg', god: 'Dionysus', since: '12.12.2026 10:00' }]);
 });

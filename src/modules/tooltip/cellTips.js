@@ -5,7 +5,7 @@ import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { unitStatus } from '../../shared/unitAvailability.js';
-import { groupMaxDamage, groupTotals } from '../../shared/damage.js';
+import { groupMaxDamage, groupTotals, unitMaxDamage } from '../../shared/damage.js';
 import { TNT_RESEARCH } from '../../ikariam/static/research.js';
 import { researchPlan } from '../../shared/researchPlan.js';
 import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
@@ -16,9 +16,15 @@ import { moodFace, empireMood, faceImg, MOOD_FACES } from '../../shared/mood.js'
 import { tip, chip, bar, zoneBar, segBar, iconBar, frame, housingBar, housingPct, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, productionPerSecond, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
+import { buildingLevel } from '../../shared/unitAvailability.js';
 import { incomingTo, cargoTotals, journeyProgress, routeKey, routesWithEstimates } from '../../shared/incoming.js';
+import { growthOf } from '../../shared/growth.js';
 import { troopsTo, unitIconUrl } from '../../ikariam/troopView.js';
 import { pendingUnits } from '../../shared/trainingQueue.js';
+import { fullSet, forceBoxes, FULL_FORCES } from '../../shared/fullForce.js';
+import { predict } from '../../shared/battleSim.js';
+import { town, towns } from '../resourceOverview/towns.js';
+import { comparedTown, abroadBox } from '../resourceOverview/abroadList.js';
 
 // Wine runway bar (full = 14 days; red under 1 day, orange 1 to 7, green over 7), shared by the resource and the town tooltip
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
@@ -27,15 +33,20 @@ const GREEN = '#7cc47c', RED = '#ea6b62', YELLOW = '#f2c744', BLUE = '#8fb8e0', 
 const bold = (t, col) => `<b style="color:${col || '#000'} !important;">${t}</b>`;
 const ic = (i) => tnt.dataCollector.getIcon(i);
 // wine on its way to this town (Trade Fleet), counted into the wine outlook so the use bar and "short for 24h" see it
-const wineOf = (city) => { try { const id = Object.keys(tnt.data.storage.city || {}).find(k => tnt.data.storage.city[k] === city); return id ? (cargoTotals(incomingTo(tnt.data.storage.movements, id, Date.now(), 'wine')).wine || 0) : 0; } catch (e) { return 0; } };
+const wineOf = (city) => { try { const id = Object.keys(towns()).find(k => town(k) === city); return id ? (cargoTotals(incomingTo(tnt.data.storage.movements, id, Date.now(), 'wine')).wine || 0) : 0; } catch (e) { return 0; } };
 const wineRunwayBar = (w) => iconBar(ic(1), zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: '#ea6b62' }, { to: 50, color: '#f2a23c' }, { to: 100, color: '#7cc47c' }], label: `~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` }));
+// A town with a Tavern that serves no wine riots: the game's own rioter (city view, class "protester") instead of the use bar. Its movement is
+// the game's keyframes, which only run where the game's city style sheet is loaded; elsewhere the first picture stands still.
+const RIOTER = '//gf2.geo.gfsrv.net/cdnda/a148e2641e3bf773c1cbc98735e8af.png';
+const riotRow = () => `<div style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:70px;height:70px;background:url(${RIOTER}) 0 0 no-repeat;animation:2s steps(16) infinite protester_ani32steps;"></span><b style="font-size:15px;color:#b00;">No wine served</b></div>`;
+const wineRow = (city, w) => (w && w.coverHours !== null ? wineRunwayBar(w) : city.wineSpending === 0 && buildingLevel(city, 'tavern') > 0 ? riotRow() : '');
 const sciOf = (c) => { const v = c.townHall?.scientists; return Number.isFinite(v) && v !== null ? v : null; };
 const HELM_ICON = '<span style="display:inline-block;width:9px;height:17px;vertical-align:middle;margin-right:3px;background:url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;background-size:contain;mix-blend-mode:multiply;"></span>';   // the game's helmet (see docs/icons.md)
 const optOn = (key) => { try { return tnt.settings.get(key, true) !== false; } catch (e) { return true; } };   // tooltip options, default on: tooltipShowTransports, tooltipShowProduction
 const mute = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
 // own towns in the game's chosen town order (Options > Town Order); towns the order does not list (or an unreadable order) keep the stored order after the listed ones
 const ownCities = () => {
-    const list = Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
+    const list = Object.entries(towns()).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
     let order = [];
     try { order = (tnt.ikariam?.get?.city?.order?.() || []).map(String); } catch (e) { /* unreadable: stored order */ }
     const rank = (x) => { const i = order.indexOf(String(x.id)); return i < 0 ? 9999 : i; };
@@ -85,6 +96,8 @@ function transportIcon(freighter) {
 }
 
 const ageSec = (city) => (Number.isFinite(city?.lastUpdate) ? (Date.now() - city.lastUpdate) / 1000 : undefined);
+// how long ago the satisfaction itself was seen (not the town's last reply of any kind)
+const happinessAge = (id, city) => { const at = tnt.ikariam.get.city.happiness?.(id)?.observedAt; return at ? (Date.now() - at) / 1000 : ageSec(city); };
 
 // Town income as the mine screen showed it last (assumed per hour; the sign is the game's own).
 function townIncome(cityId) {
@@ -143,7 +156,7 @@ function productionBlock(cityId, kind, label = null) {
 function incomingBlock(cityId, key = null, force = false, troopsOnly = false) {
     const mv = tnt.data.storage.movements, now = Date.now();
     // troopsOnly (Army/Navy tables): only the General's Troop movements, the Trade Fleet's troop rows are not used there (their count was wrong)
-    const own = troopsOnly ? [] : incomingTo(mv, cityId, now, key, tnt.data.storage.city?.[cityId]?.cityName || tnt.data.storage.city?.[cityId]?.name || null);
+    const own = troopsOnly ? [] : incomingTo(mv, cityId, now, key, town(cityId)?.cityName || town(cityId)?.name || null);
     // soldiers and war ships from the General's Troop movements (deployments are not in the Trade Fleet); not for a single resource
     const have = new Set(own.map(f => f.eventId).filter(Boolean));
     const fleets = own.concat(key ? [] : troopsTo(tnt.data.storage.troopMoves, cityId, now).filter(f => !have.has(f.eventId))).filter(f => !troopsOnly || f.troops).sort((a, b) => a.arriveAt - b.arriveAt);
@@ -170,7 +183,7 @@ function incomingBlock(cityId, key = null, force = false, troopsOnly = false) {
     };
     const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter(k => cargo[k] > 0).map(k => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(' ');
     // the arrival time sits on a bar that shows how far the transport has come (when the journey time of its route is known)
-    const routes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, tnt.data.storage.city).routes;   // learned times plus estimates
+    const routes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, towns()).routes;   // learned times plus estimates
     // race track (like the wine runway): loading = the whole track red; travelling = an orange -> green track, filled up to the way
     // done (the rest pale) with a black marker where the transport is now
     const TRACK_W = 96, GRAD = 'linear-gradient(90deg,#f2a23c,#7cc47c)';
@@ -237,7 +250,7 @@ Object.assign(tnt.tooltip, {
     // garrison, then the bars (building under way when asked for, housing, wine runway) and the mood / growth line. Returns the inner
     // html, or '' when nothing is known. Data: city record + Town Hall view data (city.townHall).
     townFrameBody(cityId, { buildBar = null } = {}) {
-        const city = tnt.data.storage.city?.[cityId];
+        const city = town(cityId);
         if (!city) return '';
         const th = city.townHall || {}, okN = (v) => Number.isFinite(v) && v !== null;
         const popN = Number(city.population), freeN = Number(city.citizens);
@@ -271,9 +284,9 @@ Object.assign(tnt.tooltip, {
         const bars = [];
         if (buildBar) bars.push(iconBar(buildBar.iconHtml || '', bar(buildBar)));
         if (okN(th.housing) && th.housing > 0) bars.push(housingBar(Number.isFinite(popN) && popN > 0 ? Math.floor(popN) : th.occupied, th.housing, icon('population', 'inhabitants')));
-        const w = wineOutlook(city, Date.now(), wineOf(city));
-        if (w && w.coverHours !== null) bars.push(wineRunwayBar(w));
-        const face = moodFace(th.mood), gv = Number.isFinite(city.tavern?.growth) ? city.tavern.growth : th.growth;
+        const wine = wineRow(city, wineOutlook(city, Date.now(), wineOf(city)));
+        if (wine) bars.push(wine);
+        const face = moodFace(th.mood), gv = growthOf(city);
         const right = [okN(gv) ? col(gv < 0 ? TIP_COLORS.red : '#000', `growth ${gv > 0 ? '+' : ''}${gv} /h`) : '', okN(th.corruption) ? col(th.corruption > 0 ? TIP_COLORS.red : '#000', `corruption ${th.corruption}%`) : ''].filter(Boolean);
         const foot = face || okN(th.satisfaction) || right.length
             ? `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join('<br>')}</div>` : ''}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace('<img ', '<img style="height:24px;vertical-align:middle;" ') + ' ' : ''}${okN(th.satisfaction) ? fmt(th.satisfaction) : ''}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ''}</span></div></div>`
@@ -283,7 +296,7 @@ Object.assign(tnt.tooltip, {
 
     // City name cell: what is about to happen in this town, soonest first.
     cityTip(cityId) {
-        const city = tnt.data.storage.city?.[cityId];
+        const city = town(cityId);
         if (!city) return null;
         const now = Date.now();
         let buildBar = null;
@@ -327,13 +340,14 @@ Object.assign(tnt.tooltip, {
 
     // Facts read from the building's own view (city.viewFacts, see shared/buildingFacts.js): temple, Black Market, Trading Post, Embassy.
     factsHtml(cityId, key) {
-        const f = tnt.data.storage.city?.[cityId]?.viewFacts?.[key];
+        const f = town(cityId)?.viewFacts?.[key] || (key === 'temple' ? {} : undefined);
         const none = frame('This town', `<div style="font-size:11px;color:#6b5d3c;">not seen yet: open this building in this town once</div>`);
-        if (!f) return none;
+        const priests = key === 'temple' ? town(cityId)?.townHall?.priests : undefined;
+        if (!f || (key === 'temple' && !Number.isFinite(f.conversion) && !Number.isFinite(priests))) return none;
         const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
         const tbl = (rows) => `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`;
         const pctBar = (pct, label, kind) => bar({ pct: Math.max(0, Math.min(100, pct)), kind, label, right: `${pct}%` });
-        if (key === 'temple') return frame('Faith', (Number.isFinite(f.islandFaith) ? pctBar(f.islandFaith, 'Island faith', f.islandFaith >= 90 ? 'ok' : f.islandFaith >= 50 ? 'warn' : 'bad') : '') + (Number.isFinite(f.conversion) ? pctBar(f.conversion, 'Population converted', f.conversion >= 90 ? 'ok' : f.conversion >= 50 ? 'warn' : 'bad') : '') + (Number.isFinite(f.barometer) ? tbl(row('Faith barometer', f.barometer)) : ''));
+        if (key === 'temple') return frame('Faith', (Number.isFinite(priests) ? tbl(row(`${icon('priest', 'priests')} Priests`, fmt(priests))) : '') + (Number.isFinite(f.conversion) ? pctBar(f.conversion, 'Population converted', f.conversion >= 90 ? 'ok' : f.conversion >= 50 ? 'warn' : 'bad') : ''));
         if (key === 'blackMarket') return frame('Black Market', (Number.isFinite(f.offerSlots) ? bar({ pct: f.offerSlots ? f.offers / f.offerSlots * 100 : 0, kind: 'info', label: 'Offers in use', right: `${f.offers} / ${f.offerSlots}` }) : '') + (Number.isFinite(f.tax) ? tbl(row('Tax on sales', `${f.tax}%`)) : ''));
         if (key === 'branchOffice') {
             const own = Array.isArray(f.offers) && f.offers.length ? (() => {
@@ -364,7 +378,7 @@ Object.assign(tnt.tooltip, {
     // Warehouse: one bar per resource scaled to the capacity: blue = stock, orange = what the town makes in x hours (option), brown = on its way,
     // grey = unused. The safe amount is a black vertical line on the bar (above it is lootable). Text: stock / capacity.
     warehouseHtml(cityId) {
-        const city = tnt.data.storage.city?.[cityId] || {};
+        const city = town(cityId) || {};
         const safe = warehouseSafe(city);
         const hrs = tnt.settings.get('tooltipProduceHours', 24);
         const seg = (c, w, t) => (w > 0 ? `<span title="${t}" style="display:block;height:100%;width:${w}%;background:${c};float:left;"></span>` : '');
@@ -391,7 +405,7 @@ Object.assign(tnt.tooltip, {
     // How many free citizens could take a job right now: open places of the wood and luxury mine plus free places of the Academy.
     // null when no job place is known at all (mine screens and Academy not seen yet).
     openJobs(cityId) {
-        const city = tnt.data.storage.city?.[cityId];
+        const city = town(cityId);
         if (!city) return null;
         const { wood, lux } = mineWorkers(cityId);
         let open = 0, known = false;
@@ -405,7 +419,7 @@ Object.assign(tnt.tooltip, {
     // and one bar per research area from the Research Advisor: points owned (estimated up to now) against the cost of the next research, with the time
     // until it can be researched (the game's own progress end date when it is in the future, else computed from points per hour).
     academyHtml(cityId) {
-        const city = tnt.data.storage.city?.[cityId] || {};
+        const city = town(cityId) || {};
         const th = city.townHall || {};
         const mute = '#6b5d3c';
         const item = (ico, title, v) => `<span title="${title}" style="white-space:nowrap;margin-right:12px;">${ico} <b style="vertical-align:middle;">${v}</b></span>`;
@@ -415,7 +429,7 @@ Object.assign(tnt.tooltip, {
             ? iconBar(icon('scientist', 'Scientists'), bar({ pct: Math.min(100, th.scientists / max * 100), kind: th.scientists >= max ? 'ok' : 'warn', label: th.scientists >= max ? 'Academy full' : `${fmt(max - th.scientists)} places free`, right: `${fmt(th.scientists)} / ${fmt(max)}` }))
             : '';
         // research points of this town against all own towns (total per hour in the text), and what the scientists cost against the town's income
-        const own = Object.values(tnt.data.storage.city || {}).filter((c) => c?.isOwn !== false && Number.isFinite(c?.townHall?.research));
+        const own = Object.values(towns()).filter((c) => c?.isOwn !== false && Number.isFinite(c?.townHall?.research));
         const totalRes = own.reduce((a, c) => a + c.townHall.research, 0);
         const resBar = Number.isFinite(th.research) && totalRes > 0
             ? iconBar(icon('research', 'Research points per hour'), bar({ pct: Math.min(100, th.research / totalRes * 100), kind: 'ok', label: `+${fmt(th.research)}/h`, right: `${Math.round(th.research / totalRes * 100)}% of ${fmt(totalRes)}/h (${own.length} towns)` }))
@@ -462,14 +476,14 @@ Object.assign(tnt.tooltip, {
 
     // Tavern: wine use, how long the stock lasts, growth and the satisfaction parts the Town Hall gives (all read earlier; "?" = not seen yet).
     tavernHtml(cityId) {
-        const city = tnt.data.storage.city?.[cityId] || {};
+        const city = town(cityId) || {};
         const th = city.townHall || {}, tv = city.tavern || {};
         const mute = '#6b5d3c';
         // the story with pictures, in one line: icon + value, the word is the hover
         const item = (ico, title, v) => `<span title="${title}" style="white-space:nowrap;margin-right:12px;">${ico} <b style="vertical-align:middle;">${v}</b></span>`;
         const num = (v, f = (x) => fmt(x)) => (Number.isFinite(v) ? f(v) : '?');
         const w = wineOutlook(city, Date.now(), wineOf(city));
-        const gr = Number.isFinite(tv.growth) ? tv.growth : th.growth;
+        const gr = growthOf(city);
         const line = [
             item(ic(1), 'Wine used per hour', num(city.wineSpending, (x) => `-${fmt(x)}/h`)),
             item(icon('time', 'Wine lasts'), 'The wine stock lasts (use alone, production ignored)', w && w.coverHours !== null ? formatDuration(w.coverHours * 3600) : '?'),
@@ -482,11 +496,11 @@ Object.assign(tnt.tooltip, {
 
     // Museum: cultural goods treaties given to this town (city.culturalTreaties, read from Museum > Distribute cultural goods), the empire total, mood and what the Town Hall credits.
     museumHtml(cityId) {
-        const city = tnt.data.storage.city?.[cityId] || {}, ct = city.culturalTreaties, th = city.townHall || {}, total = tnt.data.storage.museum?.totalTreaties;
+        const city = town(cityId) || {}, ct = city.culturalTreaties, th = city.townHall || {}, total = tnt.data.storage.museum?.totalTreaties;
         const mute = '#6b5d3c', ok = Number.isFinite;
         if (!ct && !ok(total)) return frame('Museum', `<div style="font-size:11px;color:${mute};">not seen yet: open Museum > Distribute cultural goods once</div>`);
         const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:${mute};white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
-        const mood = city.moodSeen?.mood || th.mood;
+        const mood = th.mood;
         const rows = [ct ? row('Treaties in this town', ok(ct.max) ? `${ct.given} / ${ct.max}` : ct.given) : '', ok(total) ? row('Treaties owned (empire)', fmt(total)) : '',
             ok(th.bonus?.museum) ? row('Satisfaction from Museum', `+${fmt(th.bonus.museum)}`) : '', ok(th.bonus?.treaties) ? row('Satisfaction from treaties', `+${fmt(th.bonus.treaties)}`) : '',
             mood ? row('Mood', String(mood).replace(/</g, '&lt;')) : ''].join('');
@@ -496,7 +510,7 @@ Object.assign(tnt.tooltip, {
 
     // Gods' Shrine: who worships which deity (storage.shrine, read when the Worship tab was shown). This town's row is bold; the deities in use are counted.
     shrineHtml(cityId) {
-        const sh = tnt.data.storage.shrine, name = tnt.data.storage.city?.[cityId]?.name;
+        const sh = tnt.data.storage.shrine, name = town(cityId)?.name;
         if (!sh || !sh.rows?.length) return frame('Worship', `<div style="font-size:11px;color:#6b5d3c;">not seen yet: open the Gods' Shrine once</div>`);
         const GOOD = { Pan: 'wood', Dionysus: 'wine', Tyche: 'marble', Plutus: 'gold', Theia: 'crystal', Hephaestus: 'sulfur' };
         const img = (g) => (GOOD[g] ? `<img src="/cdn/all/both/resources/icon_${GOOD[g]}.png" alt="" style="height:14px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">` : '');
@@ -556,7 +570,7 @@ Object.assign(tnt.tooltip, {
 
     // Transport column of the Resources table: the Transport frame of that town (always, whatever the tooltip option says).
     transportTip(cityId, troopsOnly = false) {
-        const city = tnt.data.storage.city?.[cityId];
+        const city = town(cityId);
         const inc = cityId ? incomingBlock(cityId, null, true, troopsOnly) : null;
         if (!inc) return null;
         if (troopsOnly) tnt.tooltip.lastTroopTip = { at: new Date().toTimeString().slice(0, 8), town: cityId, kind: troopsOnly, rows: (inc.fleets || []).map(f => `${f.other?.name}:${f.soldiers}/${f.warShips}`), lines: (inc.html.match(/<tr style="border-top/g) || []).length };   // dev report probe
@@ -565,7 +579,7 @@ Object.assign(tnt.tooltip, {
 
     // Population cell: where the inhabitants are (mine workers, free citizens, the rest) and the town income.
     populationTip(cityId) {
-        const city = tnt.data.storage.city?.[cityId];
+        const city = town(cityId);
         if (!city || !Number.isFinite(Number(city.population))) return null;
         const pop = Math.round(Number(city.population));
         const free = Number.isFinite(Number(city.citizens)) ? Math.floor(Number(city.citizens)) : 0;
@@ -633,7 +647,7 @@ Object.assign(tnt.tooltip, {
     // Citizens cell. From the top: header, Mines frame (workers against places, bars), the bar free citizens against the inhabitants (population
     // icon in front), the chips, and at the bottom the big figure with how this town compares with the others.
     citizensTip(cityId) {
-        const city = tnt.data.storage.city?.[cityId];
+        const city = town(cityId);
         if (!city || !Number.isFinite(Number(city.citizens))) return null;
         const pop = Math.round(Number(city.population)) || 0, free = Math.floor(Number(city.citizens));
         const { isl, wood, lux } = mineWorkers(cityId);
@@ -670,7 +684,7 @@ Object.assign(tnt.tooltip, {
 
     // Army / navy cell: the units of this town, the game's own tile in front of each.
     militaryTip(cityId, kind) {
-        const city = tnt.data.storage.city?.[cityId];
+        const city = town(cityId);
         if (!city) return null;
         const navy = kind === 'navy';
         const defs = navy ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
@@ -697,7 +711,7 @@ Object.assign(tnt.tooltip, {
         // speed: against the fastest unit of its kind whose research you have (no research needed counts as had); all units if none known
         const rflags = tnt.data.storage.research || {};
         const hasRes = (c, v) => !v.req || !v.req.research || rflags[v.req.research.id] === true
-            || Object.values(tnt.data.storage.city || {}).some(ct => (parseInt((v.req.building === 5 ? ct.fleet : ct.army)?.[c]) || 0) > 0);
+            || Object.values(towns()).some(ct => (parseInt((v.req.building === 5 ? ct.fleet : ct.army)?.[c]) || 0) > 0);
         const speedBar = (me, myCode) => {
             const mine = Object.entries(TNT_UNIT_STATS).filter(([c, v]) => (c < 's300') === (myCode < 's300') && hasRes(c, v)).map(([, v]) => v.speed);
             const fastest = Math.max(1, ...mine, ...(hasRes(myCode, me) ? [me.speed] : []));
@@ -709,7 +723,7 @@ Object.assign(tnt.tooltip, {
         const perHead = [chip({ label: ic('citizens'), value: fmt(st.citizens || 0), unit: 'inhabitants' }), chip({ label: GOLD_ICON, value: fmt(Math.round(upkeepAfter(st.upkeep || 0, code < 's300' ? 'fleet' : 'army') * 100) / 100), unit: upkeepUnit(code < 's300' ? 'fleet' : 'army') }), ...(st.load ? [chip({ label: SHIP_ICON, value: fmt(st.load), unit: 'load' })] : []),
             ...(st.upkeep ? [chip({ label: 'damage per upkeep', value: (Math.max(...st.weapons.map(w => w[1])) / upkeepAfter(st.upkeep, code < 's300' ? 'fleet' : 'army')).toFixed(1) })] : [])];
         // requirements: building level per town (best town) and the research
-        const cities = Object.values(tnt.data.storage.city || {});
+        const cities = Object.values(towns());
         const owned = cities.some(c => (parseInt((st.req && st.req.building === 5 ? c.fleet : c.army)?.[code]) || 0) > 0);
         const reqChips = [], reqBars = [];
         if (st.req) {
@@ -746,7 +760,7 @@ Object.assign(tnt.tooltip, {
         if (!u || !st) return null;
         const kind = u.kind === 'fleet' ? 'fleet' : 'army';
         const each = Math.max(...st.weapons.map(w => w[1]));
-        const cities = tnt.data.storage.city || {};
+        const cities = towns();
         const own = cityId === 'all' ? Object.values(cities) : [cities[cityId]].filter(Boolean);
         const rows = own.map(c => ({ c, n: parseInt(c[kind]?.[code]) || 0 })).filter(r => r.n > 0).sort((a, b) => b.n - a.n);
         const n = rows.reduce((a, r) => a + r.n, 0);
@@ -764,11 +778,110 @@ Object.assign(tnt.tooltip, {
             notes: [`Each: ${fmt(each)} damage, ${fmt(st.hp)} hit points, ${fmt(Math.round(upkeepAfter(st.upkeep || 0, kind === 'fleet' ? 'fleet' : 'army') * 100) / 100)} upkeep (gold per hour${upkeepFactor(kind === 'fleet' ? 'fleet' : 'army') === null ? ', before research' : ', after research'}), ${fmt(st.citizens || 0)} inhabitants. Base values.`] });
     },
 
+    // One Big Full Army / Navy handle: what it holds and what is missing.
+    // away: a handle of units standing in a foreign town ({ box, home, town } from abroadList)
+    fullForceTip(kind, index, cityId, away) {
+        const force = FULL_FORCES[kind];
+        const city = away ? null : town(cityId), set = fullSet(tnt.settings.get(force.setting), force.defaults), box = away ? away.box : forceBoxes(city?.[kind], set)[index];
+        if (!box) return null;
+        const title = `${force.name} · ${away ? `${String(away.town).replace(/</g, '&lt;')} (from ${String(away.homes).replace(/</g, '&lt;')})` : cityLabel(city, cityId)}`;
+        const defs = kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
+        if (box.extra) {
+            const left = defs.filter(u => box.units[u.code]).map(u => ({ sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(box.units[u.code]))] }));
+            return tip({ minWidth: 220, title, tag: 'left over', tagKind: 'bad',
+                chipLines: [[tnt.tooltip.legendTable(['Unit', 'Here'], left)]], notes: [`These fit in no full ${kind === 'army' ? 'army' : 'navy'}. Drag the handle to another town to send them.`] });
+        }
+        const rows = Object.entries(set).map(([code, need]) => {
+            const u = defs.find(x => x.code === code), n = box.units[code] || 0;
+            return { sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(n)), n < need ? bold(fmt(need - n), TIP_COLORS.red) : ''] };
+        });
+        return tip({ minWidth: 220, title, tag: box.full ? 'complete' : `${Math.floor(box.ratio * 100)}%`, tagKind: box.full ? 'good' : 'bad',
+            chipLines: [[tnt.tooltip.legendTable(['Unit', 'Here', box.full ? '' : 'Missing'], rows)]],
+            notes: [`Drag the handle to another town to send ${box.full ? (kind === 'army' ? 'this army' : 'this navy') : 'these units'}.`] });
+    },
+
+    // A unit, total or damage cell of an Abroad row where the town has its own garrison: a duel, ours against theirs.
+    // what: a unit code, 'total' or 'damage'
+    abroadTip(kind, what, townId) {
+        const defs = kind === 'fleet' ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
+        const unit = defs.find(x => x.code === what), c = comparedTown(townId, kind);
+        if (!c || (!unit && what !== 'total' && what !== 'damage') || (unit && !TNT_UNIT_STATS[what])) return null;
+        const force = kind === 'fleet' ? 'navy' : 'army';
+        const counts = (side) => side?.byCode || {};
+        const value = (byCode) => (unit ? parseInt(byCode[what]) || 0 : what === 'damage' ? groupMaxDamage(byCode).total : defs.reduce((x, u) => x + (parseInt(byCode[u.code]) || 0), 0));
+        const mine = value(counts(c.ours)), theirs = value(counts(c.foe)), coming = value(counts(c.coming)), d = mine - theirs;
+        const who = String(c.owner || 'Theirs').replace(/</g, '&lt;');
+        const ratio = (x, y) => (x / y >= 10 ? Math.round(x / y) : Math.round(x / y * 10) / 10);
+        const verdict = !theirs ? 'they have none' : !mine ? 'you have none' : d === 0 ? 'even' : ratio(Math.max(mine, theirs), Math.min(mine, theirs)) === 1 ? (d > 0 ? 'you lead, barely' : 'they lead, barely') : d > 0 ? `you lead ${ratio(mine, theirs)} : 1` : `they lead ${ratio(theirs, mine)} : 1`;
+        const BROWN = '#c99a62';
+        const sign = (ch, col, title, size = 18) => `<span title="${title}" style="font-size:${size}px;line-height:${size + 12}px;color:${col};">${ch}</span>`;
+        const picture = unit ? spriteIcon(unit, 40) : what === 'damage' ? sign('\u2694', '#000', 'max damage', 28) : sign('\u03a3', '#000', `all ${force} units`, 28);
+        const side = (n, name, col, align, more = '') => `<div style="flex:1;text-align:${align};"><div style="font-size:22px;line-height:24px;font-weight:bold;color:${col};">${fmt(n)}</div><div style="font-size:10px;color:${TIP_COLORS.mute};">${name}${more}</div></div>`;
+        const versus = `<div style="display:flex;align-items:center;gap:8px;margin:2px 0;">${side(mine, 'You', TIP_COLORS.green, 'right', coming ? ` <b style="color:#8a5a22 !important;">+${fmt(coming)} on the way</b>` : '')}<div style="line-height:0;">${picture}</div>${side(theirs, who, TIP_COLORS.red, 'left')}</div>`;
+        const plus = (n) => (n ? ` <span style="color:#4a2a00;">+${fmt(n)}</span>` : '');
+        const duel = (x, more, y, label, right) => segBar({ segs: [{ n: x, color: '#7cc47c' }, { n: more, color: BROWN, title: 'on the way' }, { n: y, color: '#ea6b62' }], label, right });
+        const all = mine + coming + theirs || 1;
+        const tug = duel(mine, coming, theirs, `${Math.round(mine / all * 100)}%`, `${Math.round(theirs / all * 100)}%`);
+        // one figure, both sides: two bars scaled to the bigger side, ours with what is on the way in brown, the sign in front
+        const scaled = (n, extra, max, color, label) => segBar({ segs: [{ n, color }, { n: extra, color: BROWN, title: 'on the way' }, { n: max - n - extra, color: 'transparent' }], label, right: `${fmt(n)}${plus(extra)}` });
+        const pair = (icn, label, x, y, more) => { const max = Math.max(x + more, y, 1); return iconBar(icn, scaled(x, more, max, '#7cc47c', label) + scaled(y, 0, max, '#ea6b62', '')); };
+        const heart = sign('\u2665', TIP_COLORS.red, 'hit points'), swords = sign('\u2694', '#000', 'max damage');
+        const us = groupTotals(counts(c.ours)), them = groupTotals(counts(c.foe)), on = groupTotals(counts(c.coming));
+        const army = frame(`Whole ${force}`, pair(heart, 'Hit points', us.hp, them.hp, on.hp) + (what === 'damage' ? '' : pair(swords, 'Max damage', us.damage, them.damage, on.damage)));
+        // one unit: its own hit points and damage; total and damage: one duel bar per unit type either side has
+        let detail;
+        if (unit) {
+            const st = TNT_UNIT_STATS[what];
+            detail = frame(unit.name, pair(heart, 'Hit points', mine * st.hp, theirs * st.hp, coming * st.hp) + pair(swords, 'Max damage', mine * unitMaxDamage(what), theirs * unitMaxDamage(what), coming * unitMaxDamage(what)));
+        } else {
+            const each = (code) => (what === 'damage' ? unitMaxDamage(code) : 1);
+            const of = (s, code) => (parseInt(counts(s)[code]) || 0) * each(code);
+            const rows = defs.map(u => ({ u, x: of(c.ours, u.code), y: of(c.foe, u.code), more: of(c.coming, u.code) })).filter(r => r.x + r.y + r.more > 0);
+            detail = frame(what === 'damage' ? 'Damage by unit' : 'Unit by unit', rows.map(r => iconBar(spriteIcon(r.u), duel(r.x, r.more, r.y, `${fmt(r.x)}${plus(r.more)}`, fmt(r.y)))).join(''));
+        }
+        // behind: what is here, on the way (brown) and in our own towns (blue), and what is still missing
+        let answer = '';
+        if (d < 0) {
+            const athome = Object.values(towns()).reduce((x, t) => x + value(t[kind] || {}), 0);
+            const use = Math.min(athome, Math.max(0, -d - coming)), short = Math.max(0, -d - coming - use);
+            // big figures (damage) are cut to thousands here, so the texts fit in one bar
+            const few = (n) => (n >= 10000 ? `${Math.round(n / 1000)}k` : fmt(n));
+            const parts = [`${few(mine)} here`, coming ? `${few(coming)} coming` : '', use ? `${few(use)} at home` : ''].filter(Boolean).join(' \u00b7 ');
+            answer = frame(`To match them: ${fmt(-d)} more${what === 'damage' ? ' damage' : ''}`,
+                segBar({ segs: [{ n: mine, color: '#7cc47c', title: 'here' }, { n: Math.min(coming, -d), color: BROWN, title: 'on the way' }, { n: use, color: '#8fb8e0', title: 'in your towns' }, { n: short, color: '#ea6b62', title: 'missing' }], label: parts, right: short ? `${few(short)} missing` : 'enough' }));
+        }
+        // the tooltip opens above the mouse, so it is read from the bottom: the duel and who leads are last, the detail is highest
+        const lead = `<div style="text-align:center;font-size:13px;margin:0 0 2px;">${bold(verdict, d < 0 ? TIP_COLORS.red : d > 0 ? TIP_COLORS.green : '#000')}</div>`;
+        // land battles only: who would win if the two armies fought now (an estimate, shared/battleSim.js), and again with what is on the way
+        let forecast = '';
+        if (kind === 'army' && theirs) {
+            const show = (p, label) => {
+                const word = p.outcome === 'win' ? 'you win' : p.outcome === 'lose' ? 'they win' : 'no winner yet';
+                const why = p.outcome === 'open' ? (p.rounds < 40 ? `both run out of morale in round ${p.rounds}` : `after ${p.rounds} rounds`) : `${p.fled ? (p.outcome === 'win' ? 'they flee' : 'you flee') + ' in' : 'in'} round ${p.rounds}`;
+                const col = p.outcome === 'win' ? TIP_COLORS.green : p.outcome === 'lose' ? TIP_COLORS.red : '#000';
+                return `<div style="text-align:center;font-size:12px;">${label}${bold(word, col)} <span style="color:${TIP_COLORS.mute};font-size:10.5px;">${why}</span></div>`
+                    + segBar({ segs: [{ n: p.mine, color: '#7cc47c', title: 'your hit points left' }, { n: 2 - p.mine - p.theirs, color: 'transparent' }, { n: p.theirs, color: '#ea6b62', title: 'their hit points left' }], label: `you keep ${Math.round(p.mine * 100)}%`, right: `they keep ${Math.round(p.theirs * 100)}%` });
+            };
+            const now = predict(counts(c.ours), counts(c.foe), c.level);
+            const all = { ...counts(c.ours) };
+            for (const [code, n] of Object.entries(counts(c.coming))) all[code] = (all[code] || 0) + n;
+            forecast = frame(`Battle prediction \u00b7 ${c.level ? `Town Hall ${c.level}` : 'Town Hall unknown, 25+ assumed'}`,
+                (c.coming?.total ? show(predict(all, counts(c.foe), c.level), 'with those coming: ') : '') + show(now, c.coming?.total ? 'now: ' : ''));
+        }
+        const name = unit ? unit.name : what === 'damage' ? 'Max damage' : kind === 'fleet' ? 'All ships' : 'All units';
+        return tip({
+            minWidth: 300, title: `${name} · ${String(c.name).replace(/</g, '&lt;')}`,
+            // the total and damage tooltips are tall already: the prediction sums up the whole army there
+            extraBars: [mute(forecast ? 'Estimate from base values: no wall, upgrades or allies.' : 'Base values; their workshop upgrades cannot be seen.'), forecast && !unit ? '' : army, detail, answer, versus, tug, lead, forecast],
+            age: c.readAt ? (Date.now() - c.readAt) / 1000 : undefined
+        });
+    },
+
     // Damage cell of the Army / Navy table (cityId 'all' = the Total row): max damage per unit type, count x strongest weapon.
     damageTip(cityId, kind) {
         const navy = kind === 'fleet';
         const defs = navy ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
-        const cities = tnt.data.storage.city || {};
+        const cities = towns();
         let counts, title;
         if (cityId === 'all') {
             counts = tnt.dataCollector.calculateTotals()[kind] || {};
@@ -900,7 +1013,8 @@ Object.assign(tnt.tooltip, {
         }
         if (key === 'wine') {
             const w = wineOutlook(city, Date.now(), wineOf(city));
-            if (w && w.coverHours !== null) lowerBars.push(wineRunwayBar(w));
+            const wine = wineRow(city, w);
+            if (wine) lowerBars.push(wine);
             if (w && w.net < 0) {
                 const short = Math.ceil(-w.net * 24 - w.stock);
                 if (short > 0) chipLines.push([chip({ label: 'short for 24h', value: fmt(short), kind: 'bad' })]);
@@ -1079,7 +1193,7 @@ Object.assign(tnt.tooltip, {
 
     // Gold column cell: one town's net gold per hour with the split the Town Hall view gives (citizens, priests, scientists).
     goldTip(cityId) {
-        const city = tnt.data.storage.city?.[cityId];
+        const city = town(cityId);
         if (!city) return null;
         const th = city.townHall, ok = Number.isFinite;
         const net = tnt.dataCollector.cityNetGold(cityId);
@@ -1146,13 +1260,13 @@ Object.assign(tnt.tooltip, {
 
     // Happiness cell: the town's satisfaction with the parts the Town Hall view lists, the mood, and how it compares with the other towns.
     happinessTip(cityId) {
-        const city = tnt.data.storage.city?.[cityId];
+        const city = town(cityId);
         if (!city) return null;
         const th = city.townHall, ok = Number.isFinite;
         const sat = ok(th?.satisfaction) ? th.satisfaction : null;
         if (sat === null) return tip({ minWidth: 240, title: `Happiness · ${cityLabel(city, cityId)}`, notes: ['Not seen yet. Open this town\'s Town Hall once and its satisfaction shows here.'] });
         const sg = (v) => `${v < 0 ? '-' : '+'}${fmt(Math.abs(Math.round(v)))}`;
-        const face = moodFace(th.mood), gv = Number.isFinite(city.tavern?.growth) ? city.tavern.growth : th.growth;
+        const face = moodFace(th.mood), gv = growthOf(city);
         const faceHtml = face ? faceImg(face) + ' ' : '';
         const parts = [['Base', th.bonus?.base], ['Research', th.bonus?.research], ['Capital', th.bonus?.capital], ['Government', th.bonus?.government],
             ['Tavern', th.bonus?.tavern], ['Wine', th.bonus?.wine], ['Museum', th.bonus?.museum], ['Cultural treaties', th.bonus?.treaties]].filter(([, v]) => ok(v));
@@ -1183,7 +1297,7 @@ Object.assign(tnt.tooltip, {
             topLines: tops,
             chipLines: ok(gv) ? [[`<span style="font-size:10px;color:${TIP_COLORS.mute};">growth</span> ` + `<span style="color:${gv < 0 ? TIP_COLORS.red : gv > 0 ? TIP_COLORS.green : '#000'};"><b>${gv > 0 ? '+' : ''}${Math.round(gv * 100) / 100}</b> /h</span>`]] : [],
             notes: [groups.length ? '' : 'The split into parts shows after this town\'s Town Hall was opened again.'],
-            footer: figures, age: ageSec(city)
+            footer: figures, age: happinessAge(cityId, city)
         });
     },
 
@@ -1229,6 +1343,9 @@ Object.assign(tnt.tooltip, {
             case 'finances': return tnt.tooltip.financesTip();
             case 'townHallHeader': return tnt.tooltip.townHallHeaderTip();
             default:
+                if (typeof what === 'string' && what.startsWith('fullForce:')) { const [, kind, index] = what.split(':'); return tnt.tooltip.fullForceTip(kind, Number(index), String(cityId)); }
+                if (typeof what === 'string' && what.startsWith('abroadForce:')) { const [, kind, index] = what.split(':'), away = abroadBox($el.data('abroad-id'), kind, Number(index)); return away ? tnt.tooltip.fullForceTip(kind, Number(index), null, away) : null; }
+                if (typeof what === 'string' && what.startsWith('abroad:')) { const [, kind, id] = what.split(':'); return tnt.tooltip.abroadTip(kind, id, $el.closest('tr').data('abroad-id')); }
                 if (typeof what === 'string' && what.startsWith('unit:')) return tnt.tooltip.unitTip(what.slice(5));
                 if (typeof what === 'string' && what.startsWith('unitcell:')) return tnt.tooltip.unitCellTip(what.slice(9), String(cityId));
                 return null;

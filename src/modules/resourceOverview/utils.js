@@ -1,10 +1,11 @@
 import { tnt } from '../../core/tnt.js';
+import { town } from './towns.js';
 // utils.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // Calculates resource and tradegood production for a city over a given number of hours.
     // Returns an object with formatted string values for each resource.
 tnt.utils.calculateProduction = function (cityID, hours) {
-        const city = tnt.data.storage.city[cityID]; // Use new storage structure
+        const city = town(cityID);
         if (city && city.hasOwnProperty('resourceProduction') && city.hasOwnProperty('tradegoodProduction')) {
             return {
                 wood: parseInt((city.resourceProduction * hours * 3600)).toLocaleString(),

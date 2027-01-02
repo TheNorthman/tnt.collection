@@ -9,10 +9,25 @@ import { parseBattleReply } from './battleView.js';
 import { parseSpyReply } from './spyView.js';
 import { parseMuseumMoods } from './museumView.js';
 import { parseTroopMovements } from './troopView.js';
+import { parseAbroad } from './abroadView.js';
 import { tnt } from '../core/tnt.js';
 import { createObserver } from './observer.js';
 import { probeReply, scanKeys } from './movementProbe.js';
 import { parseSendReply } from './transport.js';
+import { createFacts } from './facts.js';
+import { createTownFacts } from './townFacts.js';
+import { createCityStore } from './cityStore.js';
+import { createTavernWatch } from './tavernWatch.js';
+import { createAcademyWatch } from './academyWatch.js';
+import { createTownHallWatch } from './townHallWatch.js';
+import { createTrainingWatch } from './trainingWatch.js';
+import { createShrineWatch } from './shrineWatch.js';
+import { createTownNewsWatch } from './townNewsWatch.js';
+import { createWorkshopWatch } from './workshopWatch.js';
+import { createViewFactsWatch } from './viewFactsWatch.js';
+import { toMovements } from '../shared/incoming.js';
+import { createIslandStore } from './islandStore.js';
+import { createQueueWatch } from './queueWatch.js';
 
 // The game's own transport dialog: a click while its form is on screen arms the detector for 20 s; the next reply that says
 // "order carried out" in that time is a send, and the Trade Fleet is read at once (do.fleet.afterSend). A false alarm only costs one read.
@@ -27,6 +42,18 @@ export function takeSendReply(reply, now = Date.now()) {
     if (!parseSendReply(r).ok) return false;
     sendArmedAt = 0;
     return true;
+}
+
+// What a mission form holds: its tag, every field, the slider scripts and the view's script data (dev report only; the token is masked)
+export function missionForm(html, script) {
+    const flat = (t) => String(t).replace(/\s+/g, ' ').replace(/(name="actionRequest"[^>]*value=")[0-9a-f]+/gi, '$1***').replace(/("?actionRequest"?\s*[:=]\s*["'])[0-9a-f]{8,}/gi, '$1***');
+    const all = (re, n) => (flat(html).match(re) || []).slice(0, n);
+    return {
+        forms: all(/<form\b[^>]*>/g, 4),
+        fields: all(/<(?:input|select|option|button)\b[^>]*>/g, 80),
+        sliders: all(/create_?[Ss]lider\(\{[^}]*\}/g, 30).map(s => s.slice(0, 300)),
+        script: flat(JSON.stringify(script ?? null)).slice(0, 3000)
+    };
 }
 
 export function wrapParseResponse(target, onReply, seen = new WeakSet()) {
@@ -50,6 +77,110 @@ const state_view_from_body = () => (typeof document !== 'undefined' && document.
 
 tnt.ikariam = tnt.ikariam || {};
 tnt.ikariam.observer = createObserver({ bus: tnt.core.bus });
+
+// The data store and what fills it. Subscribed before the modules start, so every later listener of the same event finds the new values.
+tnt.ikariam.facts = createFacts({ ns: { get: (...a) => tnt.core.store.ns('facts').get(...a), set: (...a) => tnt.core.store.ns('facts').set(...a) }, emit: (name, payload) => tnt.core.bus.emit(`ikariam:${name}`, payload, 'ikariam') });
+tnt.ikariam.townFacts = createTownFacts({ facts: tnt.ikariam.facts, academyLevel: (id) => (tnt.ikariam.observer.cityData(id)?.buildings?.find(b => b.type === 'academy') ?? tnt.data?.storage?.city?.[id]?.buildings?.academy?.[0])?.level ?? null });
+// islands seen have their own saved key: they are many and rarely change
+const islandFacts = createFacts({ ns: { get: (k, d) => tnt.core.store.ns('islands').get(k, d), set: (k, v) => tnt.core.store.ns('islands').set(k, v) } });
+tnt.ikariam.islands = createIslandStore({ facts: islandFacts, isOwnCity: (id) => !!tnt.data?.storage?.city?.[id] });
+
+function startFacts() {
+    const { facts, townFacts, observer } = tnt.ikariam, bus = tnt.core.bus;
+    facts.load();
+    townFacts.seed(tnt.data?.storage?.city);
+    const cityStore = createCityStore({ facts });
+    cityStore.seed(tnt.data?.storage?.city);
+    const own = () => (observer.snapshot().cities || []).filter(c => c.relationship === 'ownCity');
+    const isOwn = (id) => own().some(c => String(c.id) === String(id));
+    bus.on('ikariam:city.refreshed', (e) => { if (e.payload.parts.includes('header')) for (const id of new Set([e.payload.cityId, observer.snapshot().cityId])) { const c = observer.cityData(id); if (c?.production) townFacts.header(id, c.production.wineSpendings, c.observedAt.production); } });
+    bus.on('ikariam:city.refreshed', (e) => { for (const id of new Set([e.payload.cityId, observer.snapshot().cityId])) if (isOwn(id)) cityStore.record(id, observer.cityData(id)); });
+    bus.on('ikariam:tavern.updated', (e) => townFacts.tavern(e.payload.cityId, observer.cityData(e.payload.cityId)?.tavern));
+    bus.on('ikariam:buildings.costs.updated', (e) => { const c = observer.cityData(e.payload.cityId), entry = c?.upgradeCosts?.[e.payload.position]; if (isOwn(e.payload.cityId)) townFacts.upgradeCost(e.payload.cityId, e.payload.position, entry, entry?.seenAt); });
+    bus.on('ikariam:townhall.seen', (e) => { const c = observer.cityData(e.payload.cityId); townFacts.townHall(e.payload.cityId, e.payload.figures ?? c?.townHall, c?.observedAt.townHall); });
+    bus.on('ikariam:academy.updated', (e) => { const c = observer.cityData(e.payload.cityId); townFacts.scientists(e.payload.cityId, { count: c?.academy?.scientists, max: c?.academy?.maxScientists }, { source: 'academy', at: c?.observedAt.academy }); });
+    bus.on('ikariam:premium.citizens', (e) => townFacts.premiumCitizens(e.payload.towns, isOwn, Date.now()));
+    bus.on('ikariam:premium.wine', (e) => townFacts.premiumWine(e.payload.towns, isOwn, Date.now()));
+    bus.on('ikariam:moods.seen', (e) => townFacts.moods(e.payload.towns, (name) => own().find(c => c.name === name)?.id, Date.now()));
+    tnt.debug?.probe?.('data store: all values per town', () => Object.fromEntries(Object.entries(facts.dump()).map(([id, fields]) => [id, Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, k.startsWith('city.') ? `${f.source} ${new Date(f.at).toTimeString().slice(0, 8)}` : f]))])));
+    if (typeof document === 'undefined' || !document.getElementById) return null;
+    // dev report: what the window readers saw, newest last
+    const tracer = (name) => {
+        const steps = [];
+        tnt.debug?.probe?.(`${name}: what TNT saw (last 30 steps)`, () => steps);
+        return (what, d) => { if (!tnt.debug?.probe) return; steps.push(`${new Date().toTimeString().slice(0, 8)} ${what} ${JSON.stringify(d)}`); if (steps.length > 30) steps.shift(); };
+    };
+    const currentCity = () => { const s = observer.snapshot(); return s.cityId !== null && isOwn(s.cityId) ? s.cityId : null; };
+    const watch = createTavernWatch({
+        trace: tracer('tavern'), currentCity,
+        doc: document, store: townFacts.wine, known: (id) => facts.get(id, 'wine.perHour')?.value ?? 0
+    });
+    watch.start();
+    const academy = createAcademyWatch({
+        trace: tracer('academy'), currentCity, doc: document, store: townFacts.scientists, known: (id) => facts.get(id, 'scientists.count')?.value ?? 0,
+        slider: () => { try { return ikariam.controller.sliders.slider_academy || null; } catch { return null; } }
+    });
+    academy.start();
+    const hall = createTownHallWatch({ trace: tracer('town hall'), currentCity, doc: document, store: townFacts.workers });
+    hall.start();
+    townFacts.seedShrine(tnt.data?.storage?.shrine);
+    createShrineWatch({ doc: document, stored: () => facts.get('player', 'shrine.worship')?.value ?? null, store: townFacts.shrine, trace: tracer('shrine') }).start();
+    createTownNewsWatch({ doc: document, store: townFacts.news, trace: tracer('town news'), seen: (at) => bus.emit('ikariam:news.seen', { at }, 'ikariam') }).start();
+    townFacts.seedWorkshop(tnt.data?.storage?.workshop);
+    createWorkshopWatch({ doc: document, store: townFacts.workshop, trace: tracer('workshop'), seen: () => bus.emit('ikariam:workshop.seen', {}, 'ikariam') }).start();
+    let viewsReply = () => {};
+    const views = createViewFactsWatch({
+        doc: document, currentCity, trace: tracer('building views, finances, unit help'),
+        store: { building: townFacts.building, priests: (id, n, opts) => townFacts.workers(id, { priests: n }, opts), upkeep: townFacts.upkeep, research: townFacts.researchFlags },
+        seen: (what, data) => bus.emit(`ikariam:${what === 'building' ? 'viewFigures' : what === 'research' ? 'researchFlags' : 'upkeep'}.seen`, data, 'ikariam')
+    });
+    bus.on('ikariam:view.changed', (e) => views.open(e.payload.view));
+    bus.on('ikariam:research.seen', (e) => townFacts.research(e.payload, { source: 'advisor', at: Date.now() }));
+    bus.on('ikariam:finances.seen', (e) => townFacts.upkeep(e.payload, { source: 'finances', at: Date.now() }));
+    views.start();
+    viewsReply = views.reply;
+    bus.on('ikariam:city.refreshed', (e) => { if (e.payload.parts.includes('header')) { const sn = observer.snapshot(); townFacts.headerPlayer(sn.player, sn.transporters, Date.now()); } });
+    bus.on('ikariam:fleet.seen', (e) => townFacts.fleets(toMovements(e.payload).fleets, Date.now()));
+    bus.on('ikariam:troops.seen', (e) => townFacts.troops(e.payload.events, Date.now()));
+    bus.on('ikariam:foreignCity.seen', (e) => townFacts.foreignTown(e.payload, Date.now()));
+    bus.on('ikariam:abroad.seen', (e) => townFacts.abroad(e.payload, Date.now()));
+    islandFacts.load();
+    const keepIsland = () => tnt.ikariam.islands.record(observer.snapshot().island, Date.now());
+    bus.on('ikariam:island.refreshed', keepIsland);
+    if (observer.snapshot().island) keepIsland();
+    // dev report: does the store agree with the town records the tables still show? (to be sure before the tables read the store)
+    tnt.debug?.probe?.('api vs records: resources, storage, production', () => {
+        const out = [];
+        for (const [id, c] of Object.entries(tnt.data.storage.city || {})) {
+            const r = tnt.ikariam.get.city.resources(id), p = tnt.ikariam.get.city.production(id);
+            const pairs = [...['wood', 'wine', 'marble', 'crystal', 'sulfur', 'population', 'citizens'].map(k => [k, c[k], r?.[k]]),
+                ...Object.entries(c.capacity || {}).map(([k, v]) => [`capacity.${k}`, v, r?.max?.[k]]),
+                ['production.wood', c.resourceProduction, p?.wood], ['production.tradegood', c.tradegoodProduction, p?.tradegood]];
+            const diff = pairs.filter(([, a, b]) => Number.isFinite(Number(a)) && Math.abs(Number(a) - Number(b ?? NaN)) !== 0).map(([k, a, b]) => [k, a, b ?? null]);
+            if (diff.length) out.push({ town: c.name, onScreen: String(id) === String(observer.snapshot().cityId), recordAgeSec: Math.round((Date.now() - c.lastUpdate) / 1000), storeAgeSec: r ? Math.round((Date.now() - r.observedAt) / 1000) : null, recordThenStore: diff });
+        }
+        return { towns: Object.keys(tnt.data.storage.city || {}).length, differ: out };
+    });
+    townFacts.seedTraining(tnt.data?.storage?.training);
+    createTrainingWatch({
+        doc: document, currentCity, store: townFacts, trace: tracer('barracks and shipyard'),
+        seen: (cityId, kind, at) => bus.emit('ikariam:training.seen', { cityId, kind, at }, 'ikariam')
+    }).start();
+    const queue = createQueueWatch({
+        doc: document, isOwn, stored: (id) => facts.get(id, 'build.queue'), store: townFacts.queue,
+        town: () => { const id = observer.snapshot().cityId, c = id !== null && isOwn(id) ? observer.cityData(id) : null; return c ? { cityId: id, buildings: c.buildings, buildingsAt: c.observedAt.buildings ?? 0, costs: c.upgradeCosts } : null; }
+    });
+    queue.start();
+    bus.on('ikariam:city.refreshed', () => queue.seen());
+    // dev report: does the game send the queue itself with every town? (fields named in the game's code, content never recorded)
+    tnt.debug?.probe?.('building queue: fields in the town data', () => {
+        const d = typeof ikariam !== 'undefined' ? ikariam.backgroundView?.screen?.data : null;
+        if (!d || !Array.isArray(d.position)) return 'open the town view first';
+        const top = Object.fromEntries(Object.entries(d).filter(([k]) => /construction|upgrade|queue/i.test(k)));
+        return { cityId: d.id, top, slots: d.position.map((p, i) => ({ i, building: p?.building, level: p?.level, inConstructionList: p?.inConstructionList, isBusy: p?.isBusy, completed: p?.completed })).filter(p => p.inConstructionList || p.completed || p.isBusy) };
+    });
+    return { reply: (r) => { for (const f of [watch.reply, academy.reply, hall.reply, viewsReply, queue.seen]) try { f(r); } catch { /* the others still read */ } } };
+}
 
 // A mine dialog opened by the page load itself (?dialog=resource|tradegood): rebuild the pieces a reply would have carried
 // from the page (the template keys are element ids, the players table is in the page). Returns true once handed over.
@@ -75,9 +206,15 @@ tnt.ikariam.install = function () {
     const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);
     try {
         tnt.core.bus.on('ikariam:*', (e) => tnt.debug?.trail?.(`${e.name} #${e.seq}${/^ikariam:(parse\.failed|command\.(failed|rejected))$/.test(e.name) ? ' ' + JSON.stringify(e.payload || {}) : ''}`));   // dev builds only: names of the last events for the report
+        let watches = null;
+        try { watches = startFacts(); } catch (e) { log(`[TNT] Data store could not start: ${e && e.message}`, 1); }   // reading the game goes on without it
         const seen = new WeakSet();
+        // a cancelled or recalled move changes the General's list: read it again
+        const rereadMoves = () => [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(tnt.ikariam.do?.troops?.refresh?.()).catch(() => {}); }, t));
+        const movesUnderWay = () => (tnt.data?.storage?.troopMoves?.events || []).some(e => e.own && e.arriveAt > Date.now());
         const onReply = (r) => {
             tnt.ikariam.observer.observe(r);
+            try { watches?.reply(typeof r === 'string' ? JSON.parse(r) : r); } catch { /* never break the game */ }
             try {   // a town selected on the island view: the Info box figures of its owner
                 const arr = typeof r === 'string' ? JSON.parse(r) : r;
                 const det = parseCityDetails(arr);
@@ -88,6 +225,10 @@ tnt.ikariam.install = function () {
                 if (bt) tnt.core.bus.emit('ikariam:battle.seen', bt, 'ikariam');
                 const tm = parseTroopMovements(arr);   // General's Troop movements list: soldiers and ships on their way
                 if (tm) tnt.core.bus.emit('ikariam:troops.seen', tm, 'ikariam');
+                const ab = parseAbroad(arr);   // "Occupied Town" window: our units standing there
+                if (ab) tnt.core.bus.emit('ikariam:abroad.seen', ab, 'ikariam');
+                // any accepted order while own moves are under way (the game's cancel buttons answer like this)
+                if (!tm && movesUnderWay() && arr.some(t => Array.isArray(t) && t[0] === 'provideFeedback' && Array.isArray(t[1]) && t[1].some(f => f?.type === 10))) rereadMoves();
                 // an order of the Deploy / Defend dialogs was accepted: read the list at once (the reply itself holds no unit numbers)
                 const views = arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1])).map(t => String(t[1][0]));
                 if (views.some(v => ORDER_VIEWS.test(v))) onReply.orderOpen = Date.now();
@@ -101,10 +242,15 @@ tnt.ikariam.install = function () {
                         const html = typeof tv[1][1] === 'string' ? tv[1][1].replace(/\s+/g, ' ') : '', at = html.search(/Satisfied|smil|citySatisfaction|happy|ecstatic|neutral/i);
                         const keep = Object.fromEntries(Object.entries(tpl).filter(([k]) => /rowth|atisfaction|avern|mood|smil/i.test(k)).map(([k, v]) => [k, JSON.stringify(v).slice(0, 300)]));
                         tnt.debug.report('tavern: last view reply', { at: new Date().toTimeString().slice(0, 8), templateFigures: keep, htmlLength: html.length, markupAroundSmiley: at >= 0 ? html.slice(Math.max(0, at - 400), at + 900) : 'no smiley/satisfaction word found in the view html', feedback: JSON.stringify(arr.filter(t => Array.isArray(t) && t[0] === 'provideFeedback').map(t => t[1])).slice(0, 200) });
+                        // for ordering wine from TNT (not recorded yet): the wine levels, the form and the figures behind the slider
+                        const mask = (t) => String(t).replace(/(actionRequest[^>]{0,40}?(?:value=|":)\s*"?)[0-9a-f]{8,}/gi, '$1***');
+                        tnt.debug.report('tavern: wine form', { wineOptions: mask((/<select[^>]*id="wineAmount"[\s\S]*?<\/select>/.exec(html) || [''])[0].slice(0, 2500)), inputs: (html.match(/<(?:input|form)\b[^>]*>/g) || []).slice(0, 14).map(mask), scriptData: mask(JSON.stringify(tv[1][2] ?? null).slice(0, 2500)), template: Object.fromEntries(Object.entries(tpl).map(([k, v]) => [k, mask(JSON.stringify(v)).slice(0, 500)]).slice(0, 30)) });
                     }
                 }
                 // dev report: the premium advisor overviews (Constructor's overview with its Resources / Citizens / Building tabs): the markup is not recorded yet
                 if (tnt.debug?.report && Array.isArray(arr)) arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /premium/i.test(String(t[1][0]))).forEach(m => tnt.debug.report(`premium view: ${m[1][0]}`, { at: new Date().toTimeString().slice(0, 8), htmlLength: String(m[1][1]).length, html: String(m[1][1]).replace(/\s+/g, ' ').slice(0, 6000) }));
+                // dev report: the forms of the missions against other towns (Pillage, Occupy, Blockade, Defend, Deploy): markup not recorded yet
+                if (tnt.debug?.report && Array.isArray(arr)) arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /transportOperations/.test(String(t[1][1]))).forEach(m => tnt.debug.report(`missions: form (${m[1][0]})`, missionForm(String(m[1][1]), m[1][2])));
                 // Premium Constructor's overview: every own town in one reply (Citizens tab: satisfaction, citizens, workers; Resources tab with Wine: wine served per hour)
                 if (Array.isArray(arr)) arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /^premiumTradeAdvisor/.test(String(t[1][0]))).forEach(m => {
                     const html = String(m[1][1] || ''), cz = parsePremiumCitizens(html), pw = parsePremiumWine(html);
@@ -119,6 +265,8 @@ tnt.ikariam.install = function () {
                 if (tnt.debug?.report && Array.isArray(arr)) { const m = arr.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /military|combat|battle/i.test(String(t[1][0]))); if (m) { tnt.debug.report(`battles: reply html (${m[1][0]})`, String(m[1][1]).replace(/\s+/g, ' ').slice(0, 15000)); const rs = /<div class="result"[\s\S]*?<div class="footer"/.exec(String(m[1][1])); if (rs) tnt.debug.report('battles: result block (winners, loot)', rs[0].replace(/\s+/g, ' ')); } }
                 if (tnt.debug?.report && Array.isArray(arr)) { arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /deploy|defend|station|movements|cityMilitary|relatedCities|militaryAdvisor/i.test(String(t[1][0]))).forEach(m => tnt.debug.report(`troops: reply html (${m[1][0]})`, String(m[1][1]).replace(/\s+/g, ' ').slice(0, 9000))); }
                 if (tnt.debug?.report && Array.isArray(arr)) { arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][2] && typeof t[1][2] === 'object' && /militaryAdvisor|deploy|cityMilitary/i.test(String(t[1][0]))).forEach(m => tnt.debug.report(`troops: view script data (${m[1][0]})`, JSON.stringify(m[1][2]).slice(0, 9000))); }
+                // dev report: a window with our units in a foreign town ("Occupied Town": Own Units / Garrison Units): view name and markup not recorded yet
+                if (tnt.debug?.report && Array.isArray(arr)) arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && (/occup|relatedCities|foreign|plunder|blockade/i.test(String(t[1][0])) || /Own Units|Garrison Units/.test(String(t[1][1])))).forEach(m => tnt.debug.report(`abroad: view reply (${m[1][0]})`, { html: String(m[1][1]).replace(/\s+/g, ' ').slice(0, 14000), script: JSON.stringify(m[1][2] ?? null).slice(0, 3000) }));
                 if (tnt.debug?.report && Array.isArray(arr)) { arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /spy|spies|safehouse|espionage|hideout/i.test(String(t[1][0]))).forEach(m => tnt.debug.report(`spies: reply html (${m[1][0]})`, String(m[1][1]).replace(/\s+/g, ' ').slice(0, 15000))); }
                 if (tnt.debug?.report && Array.isArray(arr)) { const h = arr.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /highscore/i.test(String(t[1][0]))); if (h) tnt.debug.report('highscore: reply html', String(h[1][1]).replace(/\s+/g, ' ').slice(0, 15000)); }
             } catch { /* never break the game */ }
@@ -141,6 +289,7 @@ tnt.ikariam.install = function () {
                 try { const p = probeReply(typeof r === 'string' ? JSON.parse(r) : r); if (p.navyHtml) tnt.debug.report('movements: Trade Fleet view html', p.navyHtml); if (p.keys.length) tnt.debug.report('movements: keys in last replies', p.keys.slice(0, 25)); } catch { /* diagnostics only */ }
             }
         };
+        try { document.addEventListener('click', (e) => { const el = e.target?.closest?.('[href*="function=abort"], [onclick*="function=abort"]'); if (el) rereadMoves(); }, true); } catch (e) { /* no document */ }
         try { document.addEventListener('click', () => armSendDetector(document), true); } catch (e) { /* no document */ }
         // dev report: what the island view really knows about other players (all keys of two foreign town entries, the Info box of the selected town, a mine table row)
         tnt.debug?.probe?.('island: raw town entries of other players', () => {
@@ -150,6 +299,18 @@ tnt.ikariam.install = function () {
             return { ownIdsKnown: mine.size, total: cities.length, sample: foreign.slice(0, 2), allKeys: [...new Set(cities.flatMap(c => (c ? Object.keys(c) : [])))] };
         });
         tnt.debug?.probe?.('spies: main view on screen (html, when a spy or hideout view is open)', () => (typeof document !== 'undefined' && /spy|safehouse|espionage|hideout/i.test(`${document.body && document.body.id} ${location.search}`) ? (document.querySelector('#mainview')?.innerHTML || '').replace(/\s+/g, ' ').slice(0, 15000) : 'not open: open the Hideout (spy list) and a spy mission window, then copy the report'));
+        tnt.debug?.probe?.('abroad: moves tried', () => tnt.data.storage.moveLog || 'none');
+        tnt.debug?.probe?.('abroad: window on screen (open an Occupied Town window, then copy the report)', () => { const mv = typeof document !== 'undefined' && document.querySelector('#mainview'); if (!mv || !/Own Units|Garrison Units|Occupied (Town|Cities|Ports)/.test(mv.textContent || '')) return 'not open'; const box = mv.closest('.mainContentScroll, .mainContent, .contentBox01h') || mv; return { containerId: mv.parentElement?.closest('[id]')?.id || null, html: box.innerHTML.replace(/\s+/g, ' ').slice(0, 14000) }; });
+        tnt.debug?.probe?.('world map: islands on screen (open Show World, then copy the report)', () => {
+            const map = typeof document !== 'undefined' && (document.querySelector('#worldmap_iso') || document.querySelector('#worldmap'));
+            if (!map || !document.querySelector('div[id^="tile_"]')) return 'not open';
+            const cut = (el) => el.outerHTML.replace(/\s+/g, ' ').slice(0, 900);
+            const tiles = [...document.querySelectorAll('div[id^="tile_"]')], islands = tiles.filter(el => !el.classList.contains('oceanTile'));
+            const marked = islands.filter(el => [...el.querySelectorAll('[id^="marking_"], [id^="owner_"]')].some(x => x.className.trim() || x.innerHTML));
+            let screen = null; try { const sc = ikariam.getScreen(); screen = { keys: Object.keys(sc).slice(0, 60), data: sc.data && Object.keys(sc.data).slice(0, 30), sample: sc.data ? JSON.stringify(sc.data).slice(0, 1500) : null }; } catch (e) { screen = String(e && e.message); }
+            const chain = []; for (let el = tiles[0].parentElement; el && chain.length < 5; el = el.parentElement) chain.push(`${el.tagName} #${el.id} .${el.className} style=${el.getAttribute('style')}`);
+            return { tiles: tiles.length, islandTiles: islands.length, marked: marked.slice(0, 6).map(cut), unmarked: islands.filter(el => !marked.includes(el)).slice(0, 3).map(cut), parents: chain, screen };
+        });
         tnt.debug?.probe?.('replies: everything beyond routine updates (last 14: feedback, other methods, views)', () => onReply.notes || []);
         tnt.debug?.probe?.('replies: last 8 (what a click loads)', () => onReply.ring || []);
         tnt.debug?.probe?.('island: Info box of the selected town (html)', () => (typeof document !== 'undefined' ? (document.querySelector('#infocontainer')?.innerHTML || 'not on screen: click a foreign town on the island view first').slice(0, 6000) : null));
@@ -168,15 +329,20 @@ tnt.ikariam.install = function () {
         });
         // dev builds only: the game's own requests (what a click sends) with the start of the reply; tokens are masked
         if (tnt.debug?.probe && typeof XMLHttpRequest !== 'undefined' && !XMLHttpRequest.prototype.__tntSpy) {
-            const ring = (tnt.ikariam._requestRing = []), mask = (t) => String(t == null ? '' : t).replace(/(actionRequest=)[0-9a-f]+/gi, '$1***').replace(/("actionRequest":")[0-9a-f]+/gi, '$1***');
+            const ring = (tnt.ikariam._requestRing = []), missions = (tnt.ikariam._missionRing = []), mask = (t) => String(t == null ? '' : t).replace(/(actionRequest=)[0-9a-f]+/gi, '$1***').replace(/("actionRequest":")[0-9a-f]+/gi, '$1***');
             const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
             XMLHttpRequest.prototype.open = function (m, u) { try { this.__tnt = { m, u: mask(u) }; } catch (e) { /* ignore */ } return open.apply(this, arguments); };
             XMLHttpRequest.prototype.send = function (body) {
                 try {
                     const rec = this.__tnt;
                     if (rec) {
-                        rec.at = new Date().toTimeString().slice(0, 8); rec.body = typeof body === 'string' ? mask(body).slice(0, 600) : (body ? '[' + Object.prototype.toString.call(body) + ']' : null);
+                        rec.at = new Date().toTimeString().slice(0, 8); rec.body = typeof body === 'string' ? mask(body).slice(0, 1500) : (body ? '[' + Object.prototype.toString.call(body) + ']' : null);
                         ring.push(rec); if (ring.length > 12) ring.shift();
+                        // orders and mission windows are kept apart, so background reads cannot push them out
+                        if (/transportOperations|view=(plunder|occupy|blockade|defendCity|defendPort|deployment)/i.test(`${rec.u} ${rec.body}`)) {
+                            if (typeof body === 'string') rec.body = mask(body).slice(0, 3000);
+                            missions.push(rec); if (missions.length > 8) missions.shift();
+                        }
                         this.addEventListener('load', () => { try { rec.status = this.status; rec.reply = mask(String(this.responseText || '').replace(/\s+/g, ' ')).slice(0, 700); } catch (e) { /* ignore */ } });
                     }
                 } catch (e) { /* never break the game */ }
@@ -185,6 +351,19 @@ tnt.ikariam.install = function () {
             XMLHttpRequest.prototype.__tntSpy = true;
         }
         tnt.debug?.probe?.('requests: the game\'s own XHR calls (last 12: url, form body, start of reply)', () => tnt.ikariam._requestRing || 'not installed (XHR not reachable from the script?)');
+        tnt.debug?.probe?.('missions: windows and orders the game sent (last 8)', () => tnt.ikariam._missionRing || 'not installed');
+        tnt.debug?.probe?.('training form: Barracks / Shipyard (open it first)', () => {
+            if (typeof document === 'undefined') return null;
+            const view = document.querySelector('#barracks, #shipyard');
+            if (!view) return 'no Barracks or Shipyard window is open';
+            const flat = (t) => String(t || '').replace(/\s+/g, ' ').replace(/(actionRequest[^>]*value=")[0-9a-f]+/gi, '$1***');
+            const form = view.querySelector('form') || document.querySelector('#mainview form');
+            return {
+                view: view.id,
+                form: form ? { id: form.id, action: form.getAttribute('action'), fields: [...form.querySelectorAll('input, select')].map(i => `${i.name || i.id}=${i.name === 'actionRequest' ? '***' : i.value}`).slice(0, 60) } : null,
+                html: flat((form || view).innerHTML).slice(0, 6000),
+            };
+        });
         tnt.debug?.probe?.('academy: scientists slider and view (open the Academy first)', () => {
             if (typeof document === 'undefined') return null;
             const sl = typeof ikariam !== 'undefined' ? ikariam.controller?.sliders : null;

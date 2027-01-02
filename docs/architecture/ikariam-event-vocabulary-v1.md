@@ -1,6 +1,7 @@
 # Ikariam Event Vocabulary v1 (design draft)
 
-Status: **draft for review**. No implementation. Closes spec holes 10.1 (event vocabulary) and proposes a starting point for 10.2 (getter surface).
+Status: **historical design document** (written as a draft, since implemented; the events and getters that exist today are in `src/ikariam/`, and `docs/plugins.md` lists the plugin surface). The text below describes the old v2.1.3 script.
+Original status: draft for review, no implementation. Closes spec holes 10.1 (event vocabulary) and proposes a starting point for 10.2 (getter surface).
 Based on Architecture v1 (Foundation Spec) and a read of branch `copilot/expand-tnt-collection-userscript` @ a1170d8 (v2.1.3: core.js, dataCollector, citySwitcher, tableBuilder, tooltip, debug). This branch is `main` plus military-units/navy columns; see section 1.4 for what the revision added and for the separate `dev` branch. Revision 3 also checks every claim about the game against the Ikariam v17.6.1 client files in `docs/ikariam-files` (section 1.5), which corrects several things from the earlier drafts.
 
 ---
@@ -191,6 +192,7 @@ All carry `cityId` and `own` (boolean).
 
 | Event | Payload | Meaning |
 |---|---|---|
+| `ikariam:data.changed` | `{cityId, fields, batch?}` | A value in the data store changed (`data-store.md`), for any own town, not only the current one. `batch` = one of many reads, the caller draws once at the end. |
 | `ikariam:city.refreshed` | `{cityId, own, scope}` | The module re-read this city. Always fires, even with no diff. This is what the city switcher needs to mark a city "visited". |
 | `ikariam:city.updated` | `{cityId, own, changed: [domain...]}` | Umbrella event. Fires once per refresh if **any** city domain below changed. `changed` lists the domains. |
 | `ikariam:resources.updated` | `{cityId, changed: ["wood","wine","marble","crystal","sulfur","population","citizens","max","wineSpending"]}` | Own cities only. |

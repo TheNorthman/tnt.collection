@@ -22,14 +22,16 @@ export function parseTroopMovements(arr) {
         const units = (m.army?.units || []).map(u => ({ css: u.cssClass, n: n(u.amount) })).filter(u => u.n > 0);
         const ships = (m.fleet?.ships || []).map(u => ({ css: u.cssClass, n: n(u.amount) })).filter(u => u.n > 0);
         const warShips = ships.filter(s => !TRANSPORT_SHIPS.test(s.css));
+        // a move turned back (cancelled) keeps its origin and target in the list: with units aboard it is heading back to the origin
+        const returning = !!(e.isReturning || e.isFleetReturning), back = returning && (units.length > 0 || warShips.length > 0);
         return {
             id: Number(e.id) || null, type: e.type === 'fleet' ? 'fleet' : 'army', mission: String(e.missionIconClass || ''), text: String(e.missionText || ''),
             state: Number(e.missionState) || 0, loading: Number(e.missionState) === 1 || /\(loading\)/i.test(String(e.missionText || '')),   // loading: eventTime is when loading ends (departure), not the arrival (Ronny's s62 report 2026-12-26)
-            returning: !!(e.isReturning || e.isFleetReturning), hostile: !!m.isHostile, own: !!m.isOwnArmyOrFleet, fight: !!e.isInFight,
+            returning, hostile: !!m.isHostile, own: !!m.isOwnArmyOrFleet, fight: !!e.isInFight,
             inSec: now && Number.isFinite(Number(m.eventTime)) ? Math.max(0, Number(m.eventTime) - now) : null,
             units, ships, warShips: warShips.reduce((a, s) => a + s.n, 0), soldiers: units.reduce((a, u) => a + u.n, 0),
             resources: (m.resources || []).map(r => ({ css: r.cssClass, n: n(r.amount) })),
-            from: side(m.origin), to: side(m.target)
+            from: side(back ? m.target : m.origin), to: side(back ? m.origin : m.target)
         };
     });
     return { events, rawSample: p.militaryAndFleetMovements.slice(0, 2) };

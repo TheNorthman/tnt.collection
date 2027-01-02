@@ -1,5 +1,7 @@
 # Restructure Plan v1 (design only, no code)
 
+**Since 2026-12-31 the direction is `api.md`** (one API to Ikariam); this plan is the record of how the layers came to be.
+
 Status: **implemented through step 10 for the 3.0.0 release** (steps 8 and 10 in a first version; step 9 partly, see the progress table and the sections at the end). This file is kept as the design record; user-facing documentation is in `README.md`, `docs/features.md` and `docs/plugins.md`.
 Baseline: v2.1.3 (copilot branch, merged into `claude.ai`; confirmed as the base by Ronny). Companion to `ikariam-event-vocabulary-v1.md` (events, getters, hook design). Terms (Core, Ikariam module, Modules, Plugins) are the ones in the Architecture v1 spec.
 
@@ -338,3 +340,9 @@ New modules: `diplomacyInbox` (Save to TNT) and `playerTracker` (player tracking
 
 ## After 3.3.0, second part (dev.97 to dev.147, 2026-12-21 to 2026-12-22)
 Everything is in `playerTracker` (module), `shared/{playerTrack,intel,ikaMap,battles}.js`, `ikariam/{battleView,highscoreView,cityDetails}.js`, `do.js` (`do.highscore.search`, `do.battles`, `do.island.open`, `do.page.open`, `do.window.show`). New: automatic ika-map (daily) and background highscore reader (one player per 10 min), Battles (stored reports, automatic reader, loot totals), Graphs page and own highscore history graphs, dashboard of folding / draggable frames, stacked side boxes (Navigation, Graph settings, Status), own player as a followed record, mine table Share column, buildings of foreign towns (`ikariam:foreignCity.seen`), mine max-workers fix (slider is the capacity unless people-limited). Removed: Track star, manual ika-map buttons, Intelligence tab of the options. Boundary rule unchanged (game globals only under `src/ikariam/`). Open: confirm the automatic battle reader after a real General alert, the Highscore reply markup (parser is shape-based), whether the game sends foreign buildings beyond occupied ports, land unit names, marble / crystal glass / gold loot titles. See `docs/features.md` for behaviour and `CHANGELOG.md` for the dev.n list.
+
+## Since then (3.4.0 to 3.6.0-dev.37, 2026-12-22 to 2026-12-31)
+The "parked" military units and navy above are no longer parked: Army and Navy tables, troop movements, quick send, training and build orders are built (see `docs/features.md`). Releases 3.4.0, 3.5.0 and 3.6.0 are out, so step 11 is routine now (see "Release procedure" in `CLAUDE.md`). Still open from this plan: step 9 (remove the legacy getters) and `plugins.json` with a plugin switch. Later work is recorded in `CHANGELOG.md` and `docs/developer-readme.md`, not here.
+
+## Data store (from 3.6.0-dev.47)
+The next direction (Ronny, 2026-12-31) is one store behind the API, moved over one view at a time: `data-store.md`.

@@ -1,4 +1,4 @@
-// configMode.js: hidden columns and the gear "config mode" of the Resources and Buildings tables (pure string work, no DOM, no game access).
+// configMode.js: hidden columns and the gear "config mode" of the Resources, Buildings, Army and Navy tables (pure string work, no DOM, no game access).
 // Runs on a finished table string after the column order was applied (see tnt.tableBuilder.buildTable).
 //  - Normal mode: columns whose key is in `hidden` are removed (group header colspans shrink, empty groups go).
 //  - Config mode: no numbers. The first data rows become option lines (label + one cell per column, an input where the option
@@ -62,6 +62,12 @@ function optionLines(tableId, o) {
         label: 'Low warning',
         cell: (key, qk) => (qkGroup(qk) === 'resources' && RESOURCES.includes(key)) ? textInput(`data-limit-res="${key}"`, o.minOf(key), `Red background when below this amount (empty = default ${o.defaultMin(key).toLocaleString()})`) : null
     };
+    // Army / Navy table: the units of one Big Full Army / Navy. The box shows the number in use; empty = the TNT default, 0 = not part of it.
+    const full = {
+        label: tableId === 'tnt_navy_table' ? 'Full navy' : 'Full army',
+        cell: (key) => (key.startsWith('unit:') ? textInput(`data-full-unit="${key.slice(5)}"`, o.fullOf(key.slice(5)) || '', `How many of this unit one Big Full ${tableId === 'tnt_navy_table' ? 'Navy' : 'Army'} has (empty = TNT default ${o.fullDefault(key.slice(5))}, 0 = not part of it)`) : null)
+    };
+    if (tableId === 'tnt_army_table' || tableId === 'tnt_navy_table') return [hide, full];
     return tableId === 'tnt_resources_table' ? [hide, maxLevel, low] : [hide, maxLevel];
 }
 
@@ -92,6 +98,17 @@ function groupOfColumns(row0Cells) {
         for (let i = 0; i < span; i++) map.push(gi);
     });
     return map;
+}
+
+// The gear button that toggles config mode: at the right end of the first cell of the table's top (category) header row, the cell that
+// holds the panel buttons (play, refresh, eye). It is absolutely positioned, so the cell and the table keep their size.
+export function addConfigButton(html, type, on) {
+    if (typeof html !== 'string' || !html.includes('tnt_subcategory_header')) return html;
+    const start = html.indexOf('<th '), end = html.indexOf('</th>', start);
+    if (start < 0 || end < 0 || end > html.indexOf('</tr>')) return html;
+    const cell = html.slice(start, end).replace('class="', 'class="tnt_gear_cell ');
+    const button = `<span class="tnt_gear${on ? ' tnt_gear_on' : ''}" data-config-table="${type}" title="Configure the table (click again to leave)"></span>`;
+    return html.slice(0, start) + cell + button + html.slice(end);
 }
 
 // html: one finished table; o: { tableId, config, hidden, maxOf(buildingKey), minOf(res), defaultMin(res) }
@@ -140,7 +157,9 @@ export function applyConfigMode(html, o) {
             return;
         }
         if (ri === last) {
-            out += `<tr>${`<td class="tnt_config_footer tnt_left" colspan="${n}" style="padding:4px;border:1px solid #000;background-color:#faeac6;font-size:12px;color:#542C0F;">Click &#9881; to leave config mode</td>`}</tr>`;
+            // fewer towns than option lines: the rest of the lines go in front of the footer, built on the last town's row
+            for (let line = last - 2; line < lines.length; line++) out += optionRow(open[last - 1].replace('tnt_selected', 'tnt_cfg_sel'), lines[line], keys, qkeys, cellsOf[last - 1]);
+            out += `<tr>${`<td class="tnt_config_footer tnt_left" colspan="${n}" style="padding:4px;border:1px solid #000;background-color:#faeac6;font-size:12px;color:#542C0F;">Click <span class="tnt_gear_ico"></span> at the top left to leave config mode</td>`}</tr>`;
             return;
         }
         const line = ri - 2;

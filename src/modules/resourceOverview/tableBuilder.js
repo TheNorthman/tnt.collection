@@ -10,40 +10,58 @@ import { formatDuration } from '../../shared/resourceInfo.js';
 import { troopsTo } from '../../ikariam/troopView.js';
 import { incomingTo, shipsTotals, transportPlan, routeKey, routesWithEstimates } from '../../shared/incoming.js';
 // the capital (one per empire) carries the game's Capital icon, floated to the right of the City cell
-// one 3 px strip per movement on its way to the town (soonest at the bottom, up to 5): green = way done, dark line = now; pale grey while the start of the journey is not known
-// One race track per movement under the number of the Transport cell (like the bars of the tooltip): green = journey done, red = loading, striped = estimate,
-// black line = where the movement is now. progs: [{ p, red, est } | null], one per movement; null = nothing known (empty track).
-const STRIP_H = 5, STRIP_PITCH = 7;
+// One race track per movement behind the number of the Transport cell, laid out as in the Resources table: up to 5, each 1/5 of the cell height,
+// soonest on top (Ronny, 2026-12-30), so the row keeps its height. Green = journey done, red = loading, striped = estimate, black line = where the
+// movement is now. progs: [{ p, red, est } | null], one per movement; null = nothing known (empty track).
 const stripsHtml = (progs) => {
     if (!progs || !progs.length) return '';
     const pc = (v) => (Math.max(0, Math.min(1, v)) * 100).toFixed(1);
-    const rows = progs.map((g, i) => {
-        const box = (inner) => `<span style="position:absolute;left:0;right:0;bottom:${i * STRIP_PITCH}px;height:${STRIP_H}px;background:#e8e2cc;">${inner}</span>`;
+    const rows = progs.slice(0, 5).map((g, i) => {
+        const box = (inner) => `<span style="position:absolute;left:0;right:0;top:${i * 20}%;height:20%;background:#e8e2cc;">${inner}</span>`;
         if (g === null || g === undefined) return box('');
         const o = typeof g === 'number' ? { p: g } : g, red = o.red || 0;
         const green = o.est ? 'repeating-linear-gradient(135deg,#9fd49f 0 3px,#c9e6c9 3px 6px)' : '#7cc47c';
         const redPart = red > 0 ? `<span style="position:absolute;left:0;width:${pc(Math.min(red, o.p))}%;top:0;bottom:0;background:#ea6b62;"></span>` : '';
         const greenPart = o.p > red ? `<span style="position:absolute;left:${pc(red)}%;width:${pc(o.p - red)}%;top:0;bottom:0;background:${green};"></span>` : '';
-        return box(`${redPart}${greenPart}<span style="position:absolute;left:${pc(o.p)}%;width:2px;margin-left:${o.p >= 1 ? -2 : 0}px;top:-1px;bottom:-1px;background:#000;"></span>`);
+        return box(`${redPart}${greenPart}<span style="position:absolute;left:${pc(o.p)}%;width:2px;margin-left:${o.p >= 1 ? -2 : 0}px;top:0;bottom:0;background:#000;"></span>`);
     }).join('');
-    return `<span style="position:absolute;left:0;right:0;bottom:0;height:${progs.length * STRIP_PITCH}px;pointer-events:none;">${rows}</span>`;
+    return `<span style="position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;">${rows}</span>`;
 };
 const capitalMark = (city) => (city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : '');
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
 import { orderTableColumns, moveColumn } from './columnOrder.js';
-import { applyConfigMode, HIDE_OPTION } from './configMode.js';
+import { applyConfigMode, addConfigButton, HIDE_OPTION } from './configMode.js';
 import { pendingUnits, settleTraining } from '../../shared/trainingQueue.js';
 import { transferOf } from '../../shared/troopLedger.js';
+import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE } from '../../shared/fullForce.js';
 import { moodFace, empireMood } from '../../shared/mood.js';
+import { bind as bindWineMenu } from './wineMenu.js';
 import { bind as bindTroopSend, paint as paintTroopSend } from './troopSend.js';
+import { town, towns } from './towns.js';
+import { withAbroad } from './abroadList.js';
+import { queuePlaces } from '../../shared/queueOrder.js';
+
+// full = the population has reached the housing space (Town Hall view)
+const isTownFull = (city) => Number.isFinite(city?.townHall?.housing) && city.townHall.housing > 0 && Math.round(city.population) >= city.townHall.housing;
 
 const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines', 'transport'];
 // colour of a transport strip = the goods it carries (Ronny, 2026-12-24)
 const GOODS_COLOR = { wood: '#8b5a2b', wine: '#8e44ad', marble: '#9a9a9a', crystal: '#4a90d9', sulfur: '#e8cf1c' };
 const GROUP_TH_STYLE = 'background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;';
 const groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
-// small numbers in front of a unit count: green = on their way to the town, red = in training (Ronny, 2026-12-26)
-const unitTags = (come, train, titleCome, titleTrain) => (come || train) ? `<span style="float:left;font-size:9px;line-height:14px;font-weight:normal;">${come ? `<span style="color:#2a7a2a;" title="${titleCome}">+${come.toLocaleString()}</span>` : ''}${come && train ? ' ' : ''}${train ? `<span style="color:#c0392b;" title="${titleTrain}">+${train.toLocaleString()}</span>` : ''}</span>` : '';
+// small numbers in front of a unit count: red = in training (Ronny, 2026-12-26), green = on their way to the town. Training always has the upper
+// line and transport the lower one, also when a cell has only one of them (Ronny, 2026-12-30), in tight lines so the row keeps its height.
+const tag = (n, color, title) => (n ? `<span style="display:block;color:${color};" title="${title}">+${n.toLocaleString()}</span>` : '<span style="display:block;">&nbsp;</span>');
+const unitTags = (come, train, titleCome, titleTrain) => (come || train) ? `<span style="float:left;text-align:left;font-size:9px;font-weight:normal;line-height:8px;margin:-2px 0 0;position:relative;">${tag(train, '#c0392b', titleTrain)}<span style="display:block;position:relative;top:2px;">${tag(come, '#2a7a2a', titleCome)}</span></span>` : '';
+// Big Full Army / Navy handles: square buttons hanging off the right end of a town's row, outside the table (Ronny, 2026-12-30). They sit in the
+// row's last cell; troopSend.js drags them, snapping to the row at the pointer's height. A div, not a span, and the mouse events stop here:
+// the cell's own tooltip code turns spans mouse-blind and would replace the handle's tooltip with the cell's.
+const fullSetOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
+const forceHandles = (kind, counts, cityId) => {
+    const boxes = forceBoxes(counts, fullSetOf(kind));
+    if (!boxes.length) return '';
+    return `<div class="tnt_fullstrip" onmouseover="event.stopPropagation()" onmouseout="event.stopPropagation()" style="position:absolute;left:100%;top:50%;margin:-13px 0 0 3px;white-space:nowrap;line-height:0;">${boxes.map((b, i) => `<div class="tnt_fullbox tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="fullForce:${kind}:${i}" data-kind="${kind}" data-city-id="${cityId}" data-box="${i}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(b)};"></div>`).join('')}</div>`;
+};
 // own units on their way to a town (General's list) and in training there, summed over all unit types of army or fleet; cityId null = all towns
 const unitExtras = (kind, cityId) => {
     const now = Date.now(), sum = (o) => Object.values(o).reduce((a, n) => a + n, 0);
@@ -74,8 +92,8 @@ function costPool(cities) {
 }
 
 tnt.tableBuilder = {
-    // Config mode per table (gear button in the City header), see configMode.js
-    configMode: { resources: false, buildings: false },
+    // Config mode per table (gear button in the table's top header bar), see configMode.js
+    configMode: { resources: false, buildings: false, army: false, navy: false },
 
     // Hidden columns of a table as 'group:key'. In config mode the columns switched off by an Options setting are included (they are
     // drawn, dimmed, so they can be switched on again).
@@ -93,10 +111,10 @@ tnt.tableBuilder = {
 
     // Quick jump list: with all four tables switched off the panel only keeps a list of the towns (click = go to that town)
     buildJumpList() {
-        const cities = tnt.data.storage.city || {};
+        const cities = towns();
         const ids = tnt.dataCollector.sortCities();
         if (!ids.length) return '';
-        const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
         const th = 'padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;';
         let html = '<table id="tnt_jump_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>';
         html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border:1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th></tr>';
@@ -122,16 +140,19 @@ tnt.tableBuilder = {
         const saved = tnt.settings.get('columnOrder') || {};
         const id = { resources: 'tnt_resources_table', buildings: 'tnt_buildings_table', army: 'tnt_army_table', navy: 'tnt_navy_table' }[type];
         const ordered = id ? orderTableColumns(html, saved[id] || {}) : html;
-        if (type !== 'resources' && type !== 'buildings') return ordered;
-        return applyConfigMode(ordered, {
+        if (!id) return ordered;
+        const finished = addConfigButton(applyConfigMode(ordered, {
             tableId: id,
             config: !!this.configMode[type],
             hidden: this.hiddenColumnsFor(id, type),
             maxOf: (b) => tnt.settings.getMaxedLvl(b),
             maxCustom: (b) => tnt.settings.isMaxCustom(b),
             minOf: (r) => tnt.settings.getMinLimit(r),
-            defaultMin: (r) => tnt.settings.defaultMinLimit(r)
-        });
+            defaultMin: (r) => tnt.settings.defaultMinLimit(r),
+            fullOf: (code) => fullSetOf(type === 'navy' ? 'fleet' : 'army')[code] || 0,
+            fullDefault: (code) => FULL_FORCES[type === 'navy' ? 'fleet' : 'army'].defaults[code] || 0
+        }), type, !!this.configMode[type]);
+        return this.configMode[type] ? finished : withAbroad(finished, type);   // towns that are not ours, above the top header
     },
 
     // Ships on their way to each town (Trade Fleet view): per town counts, progress strips and next arrival, and the kinds that have a column.
@@ -141,7 +162,10 @@ tnt.tableBuilder = {
         const allRoutes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, cities).routes;   // learned journey times plus estimates for the routes not timed yet
         sortedCityIds.forEach(id => {
             const c = cities[id] || {};
-            const now = Date.now(), fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null);
+            const now = Date.now(), routes = allRoutes;
+            // arrival = end of loading + journey of the route when known; the list is sorted by that, so the earliest arrival comes first (dev.5)
+            const arrives = (f) => f.arriveAt + (f.loading && routes?.[routeKey(f)] ? routes[routeKey(f)] * 1000 : 0);
+            const fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null).sort((a, b) => arrives(a) - arrives(b));
             shipsIn[id] = shipsTotals(fl);
             // the next transport of each kind (fleets come soonest first): how far it has come is the cell's background
             const prog = (f) => (f ? transportPlan(f, allRoutes, tnt.data.storage.fleetLoad, now) : null);
@@ -152,8 +176,7 @@ tnt.tableBuilder = {
             shipsIn[id].pctTransporter = progs(f => f.ships?.transport || f.ships?.premium);
             shipsIn[id].pctFreighter = progs(f => f.ships?.freighter);
             // time to the next arrival of each kind (loading counts with the journey time of the route when known)
-            const routes = allRoutes;
-            const eta = (test) => { const f = fl.find(x => !x.troops && test(x)); return f ? (f.arriveAt - now) / 1000 + (f.loading && routes?.[routeKey(f)] ? routes[routeKey(f)] : 0) : null; };
+            const eta = (test) => { const f = fl.find(x => !x.troops && test(x)); return f ? (arrives(f) - now) / 1000 : null; };
             shipsIn[id].etaTransporter = eta(f => f.ships?.transport || f.ships?.premium);
             shipsIn[id].etaFreighter = eta(f => f.ships?.freighter);
         });
@@ -200,17 +223,17 @@ tnt.tableBuilder = {
 
     buildResourceTable() {
         // Ensure we have the necessary data
-        const cities = tnt.data.storage.city || {};
+        const cities = towns();
         const sortedCityIds = tnt.dataCollector.sortCities();
         const settings = tnt.settings.getResourceDisplaySettings();
         if (this.configMode.resources) for (const k of Object.keys(settings)) if (k.startsWith('show')) settings[k] = true;   // config mode draws every column
-        const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
         // Option "Hide finished columns": a column whose cells are green in EVERY town (same rules as the cells below) is left out, so the table
         // only shows what still needs attention. Not in config mode. A column with an unknown town (grey, not green) stays.
         if (!this.configMode.resources && tnt.settings.get('cityAutoHideGreen', false) === true && sortedCityIds.length) {
             const all = (fn) => sortedCityIds.every((id) => { try { return fn(id, cities[id] || {}) === true; } catch { return false; } });
             const on = (k) => tnt.settings.get('cityHideFinished' + k, true) !== false;   // each column can be left out of this rule in Options
-            if (on('Population') && all((id, c) => Number.isFinite(c.townHall?.housing) && c.townHall.housing > 0 && Math.round(c.population) >= c.townHall.housing)) settings.showPopulation = false;
+            if (on('Population') && all((id, c) => isTownFull(c))) settings.showPopulation = false;
             if (on('Citizens') && all((id, c) => { const open = tnt.tooltip?.openJobs ? tnt.tooltip.openJobs(id) : null; return open !== null && Number.isFinite(c.citizens) && Math.min(Math.floor(c.citizens), open) < 1; })) settings.showCitizens = false;
             if (on('Gold') && all((id) => { const g = tnt.dataCollector.cityNetGold(id); return g !== null && g >= 0; })) settings.showGold = false;
             if (on('Scientists') && all((id, c) => Number.isFinite(c.townHall?.scientists) && Number.isFinite(c.academy?.maxScientists) && c.townHall.scientists >= c.academy.maxScientists)) settings.showScientists = false;
@@ -225,10 +248,15 @@ tnt.tableBuilder = {
         // (always in config mode, so it can be hidden or moved).
         const { shipsIn, tKinds } = this.transportInfo(cities, sortedCityIds, this.configMode.resources || tnt.settings.get('cityTransportOnlyWhenComing', true) === false);
         if (!tKinds.length) settings.showTransport = false;
-        // Happiness only shows while some town needs a look: it hides when every town's figure is known, above 0 and below 90 (config mode shows it always)
+        // Happiness only shows while some town needs a look: it hides when every town is full (as the Population column shows it) and every
+        // figure is known, above 0 and below 90 (config mode shows it always)
         if (settings.showHappiness && !this.configMode.resources && tnt.settings.get('cityAutoHideGreen', false) === true && tnt.settings.get('cityHideFinishedHappiness', true) !== false) {
-            const sats = sortedCityIds.map(id => tnt.data?.storage?.city?.[id]?.townHall?.satisfaction);
-            if (sats.length && sats.every(v => Number.isFinite(v) && v > 0 && v < 90)) settings.showHappiness = false;
+            const done = (id) => {
+                const c = cities[id], v = c?.townHall?.satisfaction;
+                return Number.isFinite(v) && v > 0 && v < 90 && isTownFull(c);
+            };
+            if (sortedCityIds.length && sortedCityIds.every(done)) settings.showHappiness = false;
+            tnt.debug?.report?.('happiness column', { hidden: !settings.showHappiness, towns: sortedCityIds.map(id => `${cities[id]?.name}: ${cities[id]?.townHall?.satisfaction ?? '?'}${isTownFull(cities[id] || {}) ? ' full' : ''}`) });
         }
 
         // Calculate colspan for City and Resources columns, based on enabled settings
@@ -280,7 +308,6 @@ tnt.tableBuilder = {
         html += '<tr class="tnt_subcategory_header">';
         html += '<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
         html += '<div style="position:relative; min-width:120px; text-align:center;">';
-        html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt_gear_on' : '') + '" data-config-table="resources" title="Configure the table (click again to leave)">&#9881;</span>';
         html += '<span style="display:inline-block; text-align:center; min-width:60px;">City</span>';
         html += '</div></th>';
 
@@ -429,7 +456,7 @@ tnt.tableBuilder = {
             if (settings.showPopulation) {
                 const val = parseInt(Math.round(city.population)).toLocaleString();
                 // green + bold = the town is full: the population has reached the housing space (Town Hall view)
-                const popFull = Number.isFinite(city.townHall?.housing) && city.townHall.housing > 0 && Math.round(city.population) >= city.townHall.housing;
+                const popFull = isTownFull(city);
                 html += `<td class="tnt_population tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="population" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${popFull ? 'color:#060;font-weight:bold;' : ''}">${val}</td>`;
             }
             if (settings.showCitizens) {
@@ -531,7 +558,7 @@ tnt.tableBuilder = {
                 const woodBg = upgrading(isl?.woodUpgradeEnd, isl?.woodLevel) ? '#80404050' : '#fdf7dd';
                 const luxBg = upgrading(isl?.tradegoodUpgradeEnd, isl?.tradegoodLevel) ? '#80404050' : '#fdf7dd';
                 // upgradable: this town's wood covers what is still missing of the donation pool (donations are paid in wood), and no upgrade is running
-                const city0 = tnt.data.storage.city?.[cityId] || {};
+                const city0 = town(cityId) || {};
                 const canUp = (kind, end, level) => {
                     const m = isl?.mines?.[kind];
                     if (!m || upgrading(end, level) || m.level !== level || !(m.required > 0)) return false;
@@ -648,7 +675,7 @@ tnt.tableBuilder = {
             const part = (f) => (kind === 'army' ? (f.soldiers ?? f.units?.count ?? 0) : (f.warShips ?? 0));
             const used = rows.filter(f => part(f) > 0).sort((a, b) => a.arriveAt - b.arriveAt);
             const n = used.reduce((a, f) => a + part(f), 0);
-            out[id] = { n, eta: used.length ? (used[0].arriveAt - now) / 1000 : null, progs: used.slice(0, 3).map(f => moveTrack(f, now)), prog: used.length && used[0].startAt && used[0].arriveAt > used[0].startAt ? Math.max(0, Math.min(1, (now - used[0].startAt) / (used[0].arriveAt - used[0].startAt))) : null };
+            out[id] = { n, eta: used.length ? (used[0].arriveAt - now) / 1000 : null, progs: used.slice(0, 5).map(f => moveTrack(f, now)), prog: used.length && used[0].startAt && used[0].arriveAt > used[0].startAt ? Math.max(0, Math.min(1, (now - used[0].startAt) / (used[0].arriveAt - used[0].startAt))) : null };
             if (n > 0) any = true;
         });
         return { per: out, any };
@@ -661,9 +688,9 @@ tnt.tableBuilder = {
         if (type === 'army' ? !settings.showArmy : !settings.showFleet) return '';
         const kind = type === 'army' ? 'army' : 'fleet';
         const defs = kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
-        const cities = tnt.data.storage.city || {};
+        const cities = towns();
         const sortedCityIds = tnt.dataCollector.sortCities();
-        const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
         if (sortedCityIds.length === 0) return '<div>No city data available</div>';
         const th = 'padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;';
         const label = kind === 'army' ? 'Army' : 'Navy';
@@ -686,7 +713,8 @@ tnt.tableBuilder = {
         let html = `<table id="tnt_${type}_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
         html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
         html += `<th colspan="${defs.length + 2}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th>${showMove ? '<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Transport</th>' : ''}</tr>`;
-        html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
+        html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">';
+        html += 'City</div></th>';
         defs.forEach(u => {
             // Game help link (format taken from the Empire Overview script): army ?view=unitdescription&unitId=<id>&helpId=9, ships ?view=unitdescription&shipId=<id>&helpId=10
             const helpUrl = `?view=unitdescription&${kind === 'army' ? 'unitId' : 'shipId'}=${u.code.slice(1)}&helpId=${kind === 'army' ? 9 : 10}`;
@@ -706,7 +734,6 @@ tnt.tableBuilder = {
             const t = transferOf(e)[kind], id = String(e.to?.id);
             for (const [c, n] of Object.entries(t)) (coming[id] ||= {})[c] = (coming[id][c] || 0) + n;
         }
-        const tags = (come, train, titleCome, titleTrain) => (come || train) ? `<span style="float:left;font-size:9px;line-height:14px;font-weight:normal;">${come ? `<span style="color:#2a7a2a;" title="${titleCome}">+${come.toLocaleString()}</span>` : ''}${come && train ? ' ' : ''}${train ? `<span style="color:#c0392b;" title="${titleTrain}">+${train.toLocaleString()}</span>` : ''}</span>` : '';
         sortedCityIds.forEach(cityId => {
             const city = cities[cityId];
             if (!city) return;
@@ -726,17 +753,18 @@ tnt.tableBuilder = {
                 const dim = known && !n && !more && !comeN && statusIn(u, city) === false;
                 const tb = more ? pend.byCode[u.code] : null, tp = tb && tb.startAt ? Math.max(0, Math.min(1, (Date.now() - tb.startAt) / (tb.endAt - tb.startAt))) : null;   // progress of the batch, as the Transport strips: coloured part done + a thin line at its end
                 const bar = tp === null ? '' : `<span style="position:absolute;left:0;right:0;bottom:0;height:4px;pointer-events:none;"><span style="position:absolute;left:0;width:${(tp * 100).toFixed(1)}%;top:0;bottom:0;background:#7cc47c;"></span><span style="position:absolute;left:${(tp * 100).toFixed(1)}%;width:1px;top:0;bottom:0;background:#555;"></span></span>`;
-                html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? ' tnt_unavail' : ''}${known && (n || more || comeN) ? tipCell('unitcell:' + u.code, cityId) : ''}"${known && (n || more || comeN) ? ` data-unit="${u.code}"` : ''} style="padding:4px;text-align:right;border:1px solid #000;${more || comeN ? 'position:relative;' : ''}${dim ? DIM_BG : 'background-color:#fdf7dd;'}">${bar}${tags(comeN, more, '', '')}${known ? num(n) : '?'}</td>`;
+                html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? ' tnt_unavail' : ''}${known && (n || more || comeN) ? tipCell('unitcell:' + u.code, cityId) : ''}"${known && (n || more || comeN) ? ` data-unit="${u.code}"` : ''} style="padding:4px;text-align:right;border:1px solid #000;${more || comeN ? 'position:relative;' : ''}${dim ? DIM_BG : 'background-color:#fdf7dd;'}">${bar}${unitTags(comeN, more, '', '')}${known ? num(n) : '?'}</td>`;
             });
             html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === 'army' ? 'army' : 'navy', cityId) : ''}"${known && sum ? ' data-sumcell="1"' : ''} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(sum) : '?'}</td>`;
             const dmg = known ? groupMaxDamage(city[kind]).total : 0;
-            html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell('damage-' + kind, cityId) : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(dmg) : '?'}</td>`;
+            const handles = known && !this.configMode[type] ? forceHandles(kind, city[kind], cityId) : '';   // go in whichever cell ends the row
+            html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell('damage-' + kind, cityId) : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;${handles && !showMove ? 'position:relative;' : ''}">${known ? num(dmg) : '?'}${showMove ? '' : handles}</td>`;
             if (showMove) {
                 const m = enRoute.per[cityId] || { n: 0, eta: null };
-                const etaHtml = m.eta !== null ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(m.eta)}</span>` : '';
+                const etaHtml = m.eta !== null ? `<span title="next arrival" style="position:relative;float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(m.eta)}</span>` : '';
                 html += m.n > 0
-                    ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === 'army' ? 'Army' : 'Fleet'}" data-city-id="${cityId}" style="position:relative;padding:4px 4px ${4 + (m.progs || []).length * STRIP_PITCH}px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${stripsHtml(m.progs)}${etaHtml}${m.n.toLocaleString()}</td>`
-                    : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;"></td>`;
+                    ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === 'army' ? 'Army' : 'Fleet'}" data-city-id="${cityId}" style="position:relative;padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${stripsHtml(m.progs)}${etaHtml}<span style="position:relative;">${m.n.toLocaleString()}</span>${handles}</td>`
+                    : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;${handles ? 'position:relative;' : ''}">${handles}</td>`;
             }
             html += '</tr>';
         });
@@ -744,7 +772,7 @@ tnt.tableBuilder = {
         let all = 0;
         defs.forEach(u => {
             const n = totals[u.code] || 0; all += n;
-            html += `<td class="tnt_total${n ? tipCell('unitcell:' + u.code, 'all') : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tags(comeAll[u.code] || 0, pendAll[u.code] || 0, `${(comeAll[u.code] || 0).toLocaleString()} on their way to all towns`, `${(pendAll[u.code] || 0).toLocaleString()} in training in all towns`)}${num(n)}</td>`;
+            html += `<td class="tnt_total${n ? tipCell('unitcell:' + u.code, 'all') : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${unitTags(comeAll[u.code] || 0, pendAll[u.code] || 0, `${(comeAll[u.code] || 0).toLocaleString()} on their way to all towns`, `${(pendAll[u.code] || 0).toLocaleString()} in training in all towns`)}${num(n)}</td>`;
         });
         html += `<td class="tnt_total${all ? ' tnt_tooltip_target' : ''}"${all ? ` data-tooltip-section="resource" data-tooltip-context="header" data-resource="${kind === 'army' ? 'militaryUnits' : 'navy'}"` : ''} style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num(all)}</td>`;
         const allDmg = groupMaxDamage(totals).total;
@@ -760,13 +788,17 @@ tnt.tableBuilder = {
         $('#tnt_info_army_content').html(this.buildTable('army'));
         $('#tnt_info_navy_content').html(this.buildTable('navy'));
         paintTroopSend();
+        // redraw when the next training batch is due, so it moves from "+x" into the count without a page load
+        clearTimeout(this.batchTimer);
+        const due = Object.values(tnt.data.storage.training || {}).flatMap(t => ['army', 'fleet'].map(k => pendingUnits(t?.[k]?.batches, Date.now()).next)).filter(Boolean);
+        if (due.length) this.batchTimer = setTimeout(() => this.fillMilitaryTables(), Math.min(Math.min(...due) - Date.now() + 1000, 3600000));
         if (tnt.events && tnt.events.syncViewButtons) tnt.events.syncViewButtons();
     },
 
     buildBuildingTable() {
-        const cities = tnt.data.storage.city || {};
+        const cities = towns();
         const sortedCityIds = tnt.dataCollector.sortCities();
-        const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
         const buildingDefs = TNT_BUILDING_DEFINITIONS;
         const defaultColumns = tnt.dataCollector.getMergedBuildingColumns(buildingDefs);
         const categoryOf = (col) => (buildingDefs.find(d => d.key === col.key) || buildingDefs.find(d => d.key === 'palace' || d.key === 'palaceColony') || {}).category;
@@ -807,7 +839,6 @@ tnt.tableBuilder = {
         html += `<tr class="tnt_subcategory_header">`;
         html += `<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
         html += `<div style="position:relative; min-width:120px; text-align:center;">`;
-        html += `<span class="tnt_gear${tnt.tableBuilder.configMode.buildings ? ' tnt_gear_on' : ''}" data-config-table="buildings" title="Configure the table (click again to leave)">&#9881;</span>`;
         html += `<span style="display:inline-block; text-align:center; min-width:60px;">City</span>`;
         html += `</div></th>`;
 
@@ -932,11 +963,14 @@ tnt.tableBuilder = {
         });
 
         // premium building queue (city.buildQueue, read from the Building Construction List): a little green arrow when a building of this cell waits in the queue
-        const bq = tnt.data?.storage?.city?.[cityId]?.buildQueue;
-        const queued = !!(bq && Array.isArray(bq.items) && buildingArray.some(b => bq.items.some(q => String(q.position) === String(b.position) && (q.level == null || typeof b.level !== 'number' || q.level > b.level))));   // an entry whose level is already reached is finished, not waiting
+        const bq = town(cityId)?.buildQueue;
+        const queued = !!(bq && Array.isArray(bq.items) && buildingArray.some(b => bq.items.some(q => String(q.position) === String(b.position) && (q.level == null || typeof b.level !== 'number' || q.level > b.level + (b.underConstruction ? 1 : 0)))));   // a level reached or being built is not waiting
         // the level the cell will reach when the whole queue is built (single building: "34 ↑37"; several: the sum)
         let queuedTarget = 0;
         if (queued) queuedTarget = buildingArray.reduce((sum, b) => { const lv = typeof b.level === 'number' ? b.level : 0; const top = bq.items.filter(q => String(q.position) === String(b.position) && Number.isFinite(q.level)).reduce((m, q) => Math.max(m, q.level), 0); return sum + Math.max(lv + (b.underConstruction ? 1 : 0), top); }, 0);
+        // small number by the arrow: the place of this cell's upgrades among the town's waiting ones (the list is in the game's queue order)
+        const order = queued && tnt.settings.get('buildingsQueueOrder', true) !== false ? queuePlaces(bq.items, buildingArray) : [];
+        const orderMark = order.length ? `<sub style="color:#7a3d00;font-size:8px;line-height:0;vertical-align:baseline;position:relative;top:3px;margin-right:2px;">${order.join('\u00b7')}</sub>` : '';
         const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
         // Upgrading (brown) wins over max level (green): a maxed building that is being upgraded stays brown
         if (maxedLvl && !hasConstruction && levelSum >= maxedLvl) {
@@ -949,7 +983,7 @@ tnt.tableBuilder = {
         const first = buildingArray[0];
         const openView = TNT_BUILDING_DEFINITIONS.find(def => def.key === first.name)?.viewName || first.name;
         const openAttrs = first.name && first.position !== undefined ? ` data-open-view="${openView}" data-open-position="${first.position}"` : '';
-        return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? 'cursor:pointer;' : ''}">${levelSum > 0 ? levelSum : '0'}${queued ? '<span style="color:#1d9a1d;font-weight:bold;margin-left:2px;font-size:11px;line-height:1;position:relative;top:-1px;pointer-events:none;">\u2191' + (queuedTarget > levelSum + 1 ? queuedTarget : '') + '</span>' : ''}</td>`;
+        return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? 'cursor:pointer;' : ''}">${levelSum > 0 ? levelSum : '0'}${queued ? '<span style="color:#1d9a1d;font-weight:bold;margin-left:2px;font-size:11px;line-height:1;position:relative;top:-1px;pointer-events:none;">\u2191' + orderMark + (queuedTarget > levelSum + 1 ? queuedTarget : '') + '</span>' : ''}</td>`;
     },
 
     // Visual progress class determination
@@ -1025,6 +1059,7 @@ tnt.tableBuilder = {
         this.attachGroupDragHandlers();
         this.attachColumnDragHandlers();
         bindTroopSend();
+        bindWineMenu();
         // City switching event handlers using proper Ikariam method
         $(document).off('click', '.tnt_city_link').on('click', '.tnt_city_link', function (event) {
             event.preventDefault();
@@ -1064,7 +1099,7 @@ tnt.tableBuilder = {
             tnt.ikariam.do.mine.open($cell.attr('data-city-id'), $cell.attr('data-mine'));
         });
 
-        // Gear button in the City header: toggle config mode of that table
+        // Gear button in the top header bar: toggle config mode of that table
         $(document).off('click.tntGear').on('click.tntGear', '.tnt_gear', function (event) {
             event.preventDefault();
             event.stopPropagation();
@@ -1077,9 +1112,20 @@ tnt.tableBuilder = {
         $(document).off('.tntCfg').on('change.tntCfg', 'input.tnt_cfg_input', function () {
             const v = $(this).val().trim();
             const res = this.getAttribute('data-limit-res'), bld = this.getAttribute('data-limit-building');
+            if (!res && !bld) return;
             if (v !== '' && !/^\d+$/.test(v)) { $(this).val(res ? tnt.settings.getMinLimit(res) : (tnt.settings.getMaxedLvl(bld) || '')); return; }
             if (res) tnt.settings.setMinLimit(res, v);
             else tnt.settings.setMaxedLvl(bld, v);
+        }).on('change.tntCfg', 'input.tnt_cfg_input[data-full-unit]', function () {
+            // Full army / navy numbers: only the ones that differ from the TNT default are stored
+            const force = FULL_FORCES[$(this).closest('table').attr('id') === 'tnt_navy_table' ? 'fleet' : 'army'];
+            const code = this.getAttribute('data-full-unit'), v = $(this).val().trim();
+            const own = { ...(tnt.settings.get(force.setting) || {}) };
+            const n = /^\d+$/.test(v) ? parseInt(v, 10) : null;
+            if (v !== '' && n === null) { $(this).val(fullSet(own, force.defaults)[code] || ''); return; }
+            if (n === null || n === (force.defaults[code] || 0)) delete own[code]; else own[code] = n;
+            tnt.settings.set(force.setting, own);
+            if (v === '') $(this).val(force.defaults[code] || '');
         }).on('change.tntCfg', 'select.tnt_cfg_select', function () {
             tnt.settings.setMaxMode(this.getAttribute('data-limit-mode'), this.value);
             tnt.dataCollector.show();

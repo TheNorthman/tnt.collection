@@ -103,7 +103,8 @@ body[data-tnt] .tnt_right_buttons {
 /* Individual control buttons - perfectly sized and aligned */
 body[data-tnt] .tnt_left_buttons span,
 body[data-tnt] .tnt_right_buttons span,
-body[data-tnt] .tnt_view_buttons span {
+body[data-tnt] .tnt_view_buttons span,
+body[data-tnt] span.tnt_gear {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -131,7 +132,8 @@ body[data-tnt] .tnt_view_buttons span {
 
 body[data-tnt] .tnt_left_buttons span:hover,
 body[data-tnt] .tnt_right_buttons span:hover,
-body[data-tnt] .tnt_view_buttons span:hover {
+body[data-tnt] .tnt_view_buttons span:hover,
+body[data-tnt] span.tnt_gear:hover {
     background: linear-gradient(135deg, #F0E4B6 0%, #E6D3A3 50%, #D2B48C 100%);
     transform: translateY(-1px) scale(1.05);
     box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4);
@@ -140,7 +142,8 @@ body[data-tnt] .tnt_view_buttons span:hover {
 
 body[data-tnt] .tnt_left_buttons span:active,
 body[data-tnt] .tnt_right_buttons span:active,
-body[data-tnt] .tnt_view_buttons span:active {
+body[data-tnt] .tnt_view_buttons span:active,
+body[data-tnt] span.tnt_gear:active {
     transform: translateY(0px) scale(1.02);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
@@ -927,6 +930,29 @@ body[data-tnt] #tnt_info_buildings.minimized table tr th:not(:first-child) {
     display: none !important;
 }
 
+/* towns abroad, tinted town by town: red = we occupy it, blue = we only have units there (Ronny, 2027-01-01) */
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_occupied > td {
+    border-color: #a81414 !important;
+    background-color: #fce8d6 !important;
+}
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_occupied.tnt_selected,
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_occupied.tnt_selected > td:nth-child(n) {
+    border-color: #a81414 !important;
+}
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest > td {
+    border-color: #1f4e8c !important;
+    background-color: #e4eef6 !important;
+}
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest.tnt_selected,
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest.tnt_selected > td:nth-child(n) {
+    border-color: #1f4e8c !important;
+}
+/* building under way in a town abroad: the brown shade lies over the tint */
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td.tnt_construction,
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td.tnt_abroad_busy {
+    box-shadow: inset 0 0 0 100px rgba(128, 64, 64, 0.3);
+}
+
 /* Show only the first cell when minimized - keep as table-cell */
 body[data-tnt] #tnt_info_resources.minimized table tr th:first-child,
 body[data-tnt] #tnt_info_resources.minimized table tr td:first-child,
@@ -1042,9 +1068,16 @@ body[data-tnt] #tnt_info_resources th[data-col-key] {
     cursor: move;
 }
 
-/* Config mode (gear button in the City header of the resource and buildings tables) */
-body[data-tnt] .tnt_gear { cursor: pointer; margin-right: 4px; opacity: .6; font-size: 14px; }
-body[data-tnt] .tnt_gear:hover, body[data-tnt] .tnt_gear.tnt_gear_on { opacity: 1; color: #b05000; }
+/* Config mode (gear button in the City header of the tables) */
+/* Config mode (gear button at the right end of the first top header cell). Same box as the other panel buttons; the drawn gear follows the eye
+   (cream with a dark outline, brown centre). On = green frame like the shown table's view button, pressed in, green centre. */
+body[data-tnt] th.tnt_gear_cell:not(#_):not(#_):not(#_):not(#_) { position: relative; }
+body[data-tnt] span.tnt_gear { position: absolute; right: 3px; top: 50%; margin-top: -9px; box-sizing: border-box; display: block; pointer-events: auto; }
+body[data-tnt] span.tnt_gear:before, body[data-tnt] .tnt_gear_ico { content: ""; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 1.5h4l.6 3 1.4.6 2.6-1.7 2.8 2.8-1.7 2.6.6 1.4 3 .6v4l-3 .6-.6 1.4 1.7 2.6-2.8 2.8-2.6-1.7-1.4.6-.6 3h-4l-.6-3-1.4-.6-2.6 1.7-2.8-2.8 1.7-2.6-.6-1.4-3-.6v-4l3-.6.6-1.4-1.7-2.6 2.8-2.8 2.6 1.7 1.4-.6z' fill='%23fff8dc' stroke='%23333' stroke-width='1.6' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='12' r='3.8' fill='%23542c0f' stroke='%23333' stroke-width='1.2'/%3E%3C/svg%3E") center / contain no-repeat; }
+body[data-tnt] span.tnt_gear:before { position: absolute; top: 1px; left: 1px; right: 1px; bottom: 1px; }
+body[data-tnt] .tnt_gear_ico { display: inline-block; width: 14px; height: 14px; vertical-align: -3px; }
+body[data-tnt] span.tnt_gear.tnt_gear_on { border-color: #006600 !important; background: linear-gradient(135deg, #B89B6A 0%, #D2B48C 100%) !important; box-shadow: 0 0 0 1px #006600, inset 0 1px 3px rgba(0, 0, 0, 0.45); }
+body[data-tnt] span.tnt_gear.tnt_gear_on:before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 1.5h4l.6 3 1.4.6 2.6-1.7 2.8 2.8-1.7 2.6.6 1.4 3 .6v4l-3 .6-.6 1.4 1.7 2.6-2.8 2.8-2.6-1.7-1.4.6-.6 3h-4l-.6-3-1.4-.6-2.6 1.7-2.8-2.8 1.7-2.6-.6-1.4-3-.6v-4l3-.6.6-1.4-1.7-2.6 2.8-2.8 2.6 1.7 1.4-.6z' fill='%23fff8dc' stroke='%23333' stroke-width='1.6' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='12' r='3.8' fill='%231f9a1f' stroke='%23333' stroke-width='1.2'/%3E%3C/svg%3E") center / contain no-repeat; }
 body[data-tnt] .tnt_cfg_rel { position: relative; }
 body[data-tnt] .tnt_cfg_over { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
 body[data-tnt] .tnt_cfg_input { width: 100%; height: 16px; box-sizing: border-box; margin: 0; padding: 0 2px; border: 1px solid #999; font-size: 11px; line-height: 14px; text-align: center; }
@@ -1056,6 +1089,9 @@ body[data-tnt] .tnt_cfg_hide { margin: 0; }
 body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td { border-top: 2px solid #fdf7dd !important; border-bottom: 2px solid #fdf7dd !important; }
 body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td:first-child, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td:first-child { border-left: 2px solid #fdf7dd !important; }
 body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td:last-child, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td:last-child { border-right: 2px solid #fdf7dd !important; }
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table tr.tnt_cfg_sel td, body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table tr.tnt_cfg_sel td { border-top: 2px solid #fdf7dd !important; border-bottom: 2px solid #fdf7dd !important; }
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table tr.tnt_cfg_sel td:first-child, body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table tr.tnt_cfg_sel td:first-child { border-left: 2px solid #fdf7dd !important; }
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table tr.tnt_cfg_sel td:last-child, body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table tr.tnt_cfg_sel td:last-child { border-right: 2px solid #fdf7dd !important; }
 /* the footer keeps the normal black border */
 body[data-tnt] #tnt_info_resources td.tnt_config_footer, body[data-tnt] #tnt_info_buildings_content td.tnt_config_footer { border: 1px solid #000 !important; }
 #tntOptionsView tr.tntOvHead td { background: #F2DFA6; font-weight: bold; border-top: 1px solid #D9A55B; }

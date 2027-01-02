@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { settleArrivals, reapply, transferOf } from '../../src/shared/troopLedger.js';
+import { settleArrivals, unbookEarly, bookDepartures, reapply, transferOf } from '../../src/shared/troopLedger.js';
+import { fillFrom } from '../../src/shared/fullForce.js';
+import { lootFrom } from '../../src/shared/battles.js';
+import { townsTouched } from '../../src/shared/abroad.js';
+import { parseTroopMovements } from '../../src/ikariam/troopView.js';
 
 const ev = { id: 1, own: true, hostile: false, arriveAt: 1000, firstSeen: 500, from: { id: 1 }, to: { id: 2 }, units: [{ css: 'phalanx', n: 5 }], ships: [{ css: 'ship_ram', n: 2 }, { css: 'ship_freighter', n: 3 }] };
 
@@ -93,4 +97,52 @@ test('a deployment that is still loading is never booked as arrived', () => {
     const e = { id: 9, own: true, hostile: false, loading: true, from: { id: 1 }, to: { id: 2 }, units: [{ css: 'gyrocopter', n: 90 }], ships: [], arriveAt: 1000, firstSeen: 500 };
     assert.equal(settleArrivals({ events: [e] }, { done: {}, entries: [] }, cities, 5000), false);
     assert.equal(cities[2].army.s312, 30);
+});
+
+test('an arrival booked too early is taken back while the list still shows the move', () => {
+    const cities = { 2: { army: { s303: 0 }, militaryUnits: 0, militaryAt: 100 } }, ledger = { done: {}, entries: [] };
+    const ev = { id: 7, own: true, arriveAt: 1000, from: { id: 99 }, to: { id: 2 }, units: [{ css: 'phalanx', n: 1 }] };
+    settleArrivals({ events: [ev] }, ledger, cities, 2000);
+    assert.equal(cities[2].militaryUnits, 1);
+    assert.equal(unbookEarly({ events: [{ ...ev, arriveAt: 500000 }] }, ledger, cities, 3000), true);
+    assert.equal(cities[2].militaryUnits, 0);
+    assert.deepEqual([ledger.entries.length, ledger.done[7]], [0, undefined]);
+});
+
+test('a move turned back heads for its origin and books no departure', () => {
+    const list = { militaryAndFleetMovements: [{ event: { id: 9, type: 'fleet', isReturning: true }, eventTime: 100, army: { units: [{ cssClass: 'phalanx', amount: '1' }] }, isOwnArmyOrFleet: true, origin: { cityId: 99 }, target: { cityId: 2 } }], currentTime: 0 };
+    const [ev] = parseTroopMovements([['changeView', ['militaryAdvisor', '', { viewScriptParams: list }]]]).events;
+    assert.deepEqual([ev.from.id, ev.to.id], [2, 99]);
+    const cities = { 2: { army: { s303: 0 }, militaryUnits: 0 } };
+    assert.equal(bookDepartures([{ ...ev, arriveAt: 100000 }], { done: {}, entries: [] }, cities, 1), false);
+});
+
+test('an early booking is taken back when the move shows up under a new id', () => {
+    const cities = { 2: { army: { s303: 0 }, militaryUnits: 0 } }, ledger = { done: {}, entries: [] };
+    const ev = { id: 7, own: true, arriveAt: 1000, from: { id: 99 }, to: { id: 2 }, units: [{ css: 'phalanx', n: 1 }] };
+    settleArrivals({ events: [ev] }, ledger, cities, 2000);
+    assert.equal(unbookEarly({ events: [{ ...ev, id: 8, arriveAt: 900000, firstSeen: 30000 }] }, ledger, cities, 31000), true);
+    assert.equal(cities[2].militaryUnits, 0);
+});
+
+test('a move that appears, turns back or arrives marks its towns for a new reading', () => {
+    const ev = { id: 1, own: true, soldiers: 1, from: { id: 99 }, to: { id: 2 } };
+    assert.deepEqual([...townsTouched([], [ev])], [99, 2]);
+    assert.deepEqual([...townsTouched([ev], [ev])], []);
+    assert.deepEqual([...townsTouched([ev], [{ ...ev, returning: true, from: { id: 2 }, to: { id: 99 } }])], [2, 99]);
+    assert.deepEqual([...townsTouched([ev], [])], [99, 2]);
+});
+
+test('loot from a town is added up; a defence there does not count', () => {
+    const b = (at, x) => ({ town: 'Vulcan', at, x, y: 5, date: `d${at}`, attacker: { town: 'Odense' }, loot: [{ res: 'wood', amount: 100 }] });
+    const got = lootFrom([b(2, 32), b(1, 32), b(3, 40)], { name: 'vulcan', x: 32, y: 5 }, ['Odense']);
+    assert.deepEqual(got.wood, { total: 200, times: 2, at: 2, last: 'd2' });
+    assert.deepEqual(lootFrom([b(1, 32)], { name: 'Vulcan' }, ['Vulcan', 'x']).wood?.total, 100);
+});
+
+test('missing units are found in own towns, one town or several', () => {
+    const plan = fillFrom({ s308: 10, s304: 4 }, [{ id: 'a', counts: { s308: 8 } }, { id: 'b', counts: { s308: 5, s304: 4 } }, { id: 'c', counts: {} }]);
+    assert.equal(plan.need, 14);
+    assert.deepEqual(plan.each.map(t => [t.id, t.n]), [['b', 9], ['a', 8]]);
+    assert.deepEqual(plan.several, { bySrc: { b: { s308: 5, s304: 4 }, a: { s308: 5 } }, n: 14 });
 });

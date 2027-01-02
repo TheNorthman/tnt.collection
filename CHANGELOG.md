@@ -2,6 +2,532 @@
 
 ## [Unreleased]
 
+## [3.7.0] - 2027-01-02
+
+Built from dev builds 3.6.0-dev.1 to dev.138 (branch `claude.ai`). Details in `docs/features.md`; game facts in `docs/architecture/game-mechanics.md`.
+
+### Rioters instead of the wine bar when no wine is served (3.6.0-dev.138)
+- The town tooltip and the wine cell's tooltip showed no use bar for a town whose Tavern serves no wine. They now show the game's rioter and "No wine served".
+
+### Mission dialog: one click on the picture sends (3.6.0-dev.137)
+- No green button and nothing chosen beforehand: a click on a mission's picture sends it. The dialog opens with Pillage (navy: Occupy port) under the pointer, its name under each picture. Near a window edge, where another mission would end up under the pointer, the dialog opens clear of it.
+- The extra trade ships are the last column of the unit table, under the transporter picture. Untouched, Pillage takes all free ships and the others none; the number shown follows the picture under the mouse.
+
+### The game's action pictures in the mission dialog (3.6.0-dev.136)
+- The mission buttons are the game's own pictures from the town's Actions box, with its greyed picture for a mission that is not possible. The chosen one has a frame and its name beside it. All missions are checked when the dialog opens.
+- After reading or sending a mission TNT tells the server the town on screen again, so a reload does not land in the sending town.
+
+### Mission buttons instead of the list; Occupy when Pillage is not possible (3.6.0-dev.135)
+- The mission dialog has one button per mission. The chosen one is pressed in; a mission the game gives no window for is greyed out. If Pillage is not possible, Occupy town is chosen instead. The game's own pictures come later: "Copy report for Claude" with another player's town clicked now records them.
+
+### Missions with units from a town abroad (3.6.0-dev.134)
+- Island view: units standing in a town abroad dropped on another player's town now open the mission dialog too (before: "Bring them home first"). The game decides whether the mission is possible from there; if not, the dialog says why. A warning shows when every unit would leave that town.
+
+### Pillage, Occupy and Defend from a drop on another player's town (3.6.0-dev.133)
+- Island view: dropping army or navy buttons on another player's town opens the unit table with a choice of mission. Army: Pillage (chosen from the start), Occupy town, Defend town. Navy: Occupy port, Defend port (nothing chosen until you pick). Trade ships: pillage takes all free ones unless you type a number. Only the green button sends, and it is not put under the pointer.
+- Pillage is built from the game's recorded window; the other four are untried (their windows are not recorded).
+
+### Dev report records the mission forms (3.6.0-dev.132)
+- "Copy report for Claude" now includes the game's Pillage, Occupy, Blockade and Defend windows and the orders sent from them, to build the choice of mission on a drop onto another player's town. Dev builds only; nothing changes in the game.
+
+### Reload no longer opens a town abroad (3.6.0-dev.131)
+- Reading the units in a town abroad made the game remember that town, so the next page load opened there. TNT now switches the server back to the town on your screen right after the read.
+
+### Town dragging on the island view removed again (3.6.0-dev.130)
+- Dragging a town itself (dev.129) is gone; only the army and navy buttons are dragged.
+
+### Army and navy buttons in front of the wonder (3.6.0-dev.129)
+- Island view: where the island's wonder covered the army and navy buttons (Hephaistos' Forge), they are now drawn in front of it.
+
+### Units on their way show in the Abroad rows (3.6.0-dev.128)
+- Army and Navy tables: units you have sent to a town abroad are written as a green "+N" in its row. Before, they were at most a brown bar without a number.
+
+### Choose the units when you drop army or navy buttons (3.6.0-dev.127)
+- Dropping buttons on a town (island view, or the town list of the world view) opens a table with the unit pictures and a number for each. The mouse wheel over a number changes it, Shift by 10. The green button opens under the pointer.
+
+### Queue order on the upgrade arrows (3.6.0-dev.126)
+- Buildings table: a small number by each green arrow gives its place in the town's building queue (1 is next; the brown cell is building now). City tab option, on by default.
+
+### Chip style town labels on the island view (3.6.0-dev.125)
+- Island tab option "Chip style town labels", off by default: town labels look like the world view chips, with a green dot on the towns you can open.
+
+### Player names on the island view (3.6.0-dev.124)
+- The labels of other players' towns read "player - town", in bold red for players marked enemy in the Intelligence Center. Island tab option, on by default.
+
+### Options for the new abroad and map features (3.6.0-dev.123)
+- City tab, "Towns abroad": Abroad rows, comparison with the town's garrison, pillaged resources.
+- Island tab: army and navy buttons. World tab: army and navy buttons, enemy chips. All are on by default.
+
+### Player name back on the enemy chips (3.6.0-dev.122)
+- The chip shows the enemy's name with the town names under it, also above the buttons of an enemy town where your units stand.
+
+### World view chips: one per island, on top (3.6.0-dev.121)
+- The enemy chip shows the names of the enemy's towns on that island, all in one chip. The player's name and the levels are in its tooltip. A town where your units stand is named above its buttons, in the enemy colours, and not repeated.
+- Chips and buttons no longer go behind the neighbouring islands.
+
+### Enemies on the world view (3.6.0-dev.120)
+- Islands where a player marked "enemy" in the Intelligence Center has a town show that player's name in the enemy colours. Point at it for the town names.
+
+### Island view buttons keep clear of names (3.6.0-dev.119)
+- The army and navy buttons on the island view go under the town's name, or above or beside the town when that would cover another name.
+
+### Army and navy buttons on the island view (3.6.0-dev.118)
+- Towns on the island view where you have units get army and navy buttons. Drag one onto another town on the island and confirm to move those units.
+- Unverified in the game.
+
+### World view names in the player chip colours (3.6.0-dev.117)
+- The town names on the world view use the colours of the player chips: your own towns like "me", towns abroad by the owner's state (friend, neutral, enemy or not set).
+
+### World view labels without boxes (3.6.0-dev.115)
+- Each town's name sits centred above its buttons, without a box around them, and army and navy buttons are side by side in one line.
+
+### Town labels on the world view (3.6.0-dev.114)
+- The army and navy buttons on the world view are grouped in a box per town with its name on top, army above navy. Towns abroad are red.
+- Units abroad are counted together per town and moved like your own (with the game's "Deploy troops"), instead of withdrawing a whole group.
+
+### Send the missing units (3.6.0-dev.113)
+- Right click an army or navy button: "Send missing" lists your towns that have the missing units, with how many. Hover a town to see which units; picking it sends them at once. Works on your own towns' buttons and on the Abroad ones.
+- The Abroad buttons now count all your units in a town together, whichever town they came from.
+
+### Pillaged resources on the Abroad rows (3.6.0-dev.111)
+- In the Resources table, the resource columns of the Abroad rows show what you have pillaged from each town, added up from the combat reports TNT has stored. Hover for the number of battles and the last date.
+
+### Units abroad are read again when they move (3.6.0-dev.110)
+- A foreign town is read again when units leave it, turn back or arrive, so its count no longer stays old until you open the town's window.
+
+### Tooltip and build menu on the Abroad army/navy buttons (3.6.0-dev.109)
+- The buttons beside an Abroad row have the same tooltip as your own towns' buttons, with the home town in the title.
+- Right click gives the same build menu. "In <home town>" takes the place of "In this town".
+
+### A cancelled move (3.6.0-dev.108)
+- A cancelled move with units or war ships now counts as coming back to the town it left, not as still going to the target.
+- TNT reads the movement list again after a cancel button, and after any accepted order while own moves are under way.
+- Unverified in the game.
+
+### A unit counted and still on its way (3.6.0-dev.106)
+- After a send from a town abroad, the target town showed the unit as arrived and as incoming at the same time. When the game's movement list still shows a move on its way, TNT now takes its early booking back. The likely cause (the first time read being the end of loading) is not confirmed.
+
+### Units abroad are sent like your own, with amounts (3.6.0-dev.105)
+- Ronny showed the game's "Station army" screen from an occupied town: it takes amounts. Units abroad are now selected and sent like an own town's: click, then click a town name; right click has all, half and "Choose amounts". Dragging an Abroad handle moves just that box's units. This replaces dev.104's whole-group withdraw in the tables.
+- TNT asks first when the move would take all your units or ships out of that town.
+- Safety: from a foreign town TNT sends only when the game's form is for that town.
+- Unverified in the game.
+
+### Click to move units, also abroad (3.6.0-dev.104)
+- Ronny: click and transport units the same way as in our own table. With own units selected, a click on a town abroad's name deploys them there. Our units in an Abroad row can be selected (unit cell, Σ for all, Ctrl+click adds), and a click on one of our own town names then asks to withdraw them to it. Right click works the same way.
+- Abroad units only come back as the whole group of one home town (the game's window offers no amounts), so selecting one unit there lights up the rest of its group.
+- Unverified in the game.
+
+### No second column header in Abroad (3.6.0-dev.103)
+- Ronny: the row of column pictures above the Abroad towns is gone, the own table's header shows the same columns. The "Abroad" title row stays.
+- Unverified in the game.
+
+### Bars in every abroad cell with units, no grey behind them (3.6.0-dev.102)
+- Ronny: no background colour for the bars, and our number is always on line 1. Where only one side has the unit, its bar is full (green for ours, red for theirs), also in towns where they have no garrison.
+- Unverified in the game.
+
+### Battle prediction in the comparison tooltip (3.6.0-dev.101)
+- Ronny: a prediction bar that takes the battle grid size and other things into consideration. At the bottom of the Army comparison tooltip: who would win if the two armies fought now, in which round, and how many hit points each keeps. A second bar counts our units on the way.
+- It uses the battlefield size from the town's Town Hall level, what fits in each slot, reserves, who shoots at whom, ammunition, Cooks, Doctors and morale. The damage formula and the morale drop are assumed. No town wall, workshop upgrades or allies. Land only; no sea prediction yet.
+- Unverified against any real battle.
+
+### The comparison tooltip on every unit, ship, total and damage cell (3.6.0-dev.100)
+- Ronny: make the Steam Giant tooltip the general idea for all of them, including the total and damage. In a town abroad with a garrison, every Army and Navy cell with units of ours, theirs or on the way opens it. A unit cell has that unit's hit points and damage; the total and damage cells have one bar per unit type instead.
+- In the cell next to the drag handles the tooltip opens from the figures only, not from the handles.
+- Unverified in the game.
+
+### Units on the way in brown, no chips (3.6.0-dev.99)
+- Ronny: lose all the chips, and the bars should show units on the way in brown. The bars in the cells and in the Steam Giant tooltip continue in brown with our units that are moving to that town (the General's troop movements). "To match them" counts them too. The town and training cost chips are gone.
+- A town is read again once units have arrived there since the last reading.
+- Unverified in the game.
+
+### The Steam Giant tooltip is read from the bottom (3.6.0-dev.98)
+- Ronny: the most important figures go at the bottom, where the mouse and eyes are. Order from the top: whole army, that unit's bars, "To match them", and last the two counts, the tug-of-war bar and who leads.
+- Unverified in the game.
+
+### A livelier Steam Giant tooltip (3.6.0-dev.97)
+- Ronny: too plain, needs bars and icons, and some chips were not worth much. Now: both counts in big figures around the unit picture, a tug-of-war bar, paired bars for hit points and max damage (Steam Giants and whole army), and, when behind, a "To match them" frame: what is here, what stands in our own towns (per town), and what training the rest would cost. When ahead, how many can be pulled back. The share and workshop chips are gone.
+- The reader of the "Occupied Town" window no longer lets its last own row take in units from the box below it (seen in a test page, not in real data).
+- Unverified in the game.
+
+### Steam Giant tooltip works over the whole cell (3.6.0-dev.96)
+- Ronny: the tooltip only worked over our own number. The two lines now let the mouse through, so the whole cell opens it.
+- Unverified in the game.
+
+### Comparison bars fill the whole cell (3.6.0-dev.95)
+- Ronny: no padding or margin on the bars, only on the text. The two bars now go edge to edge and fill the cell.
+- Unverified in the game.
+
+### Two lines with bars, and a Steam Giant comparison tooltip (3.6.0-dev.94)
+- Ronny: where the town's garrison has units, the cell now has two lines: ours on top, theirs in small red below (the number itself, no longer the difference). Each line's background is a bar, as long as its share of the bigger of the two.
+- The Steam Giant cell has a comparison tooltip: who leads and by how much, both counts, their hit points and max damage, the whole army against the whole garrison, and how many are needed to match them. The other unit cells follow when Ronny is happy with it.
+- Unverified in the game.
+
+### Their units compared inside our cells (3.6.0-dev.93)
+- Ronny: no separate line; it has to stay in the cells. Where the garrison has units of a type, the cell gets a small second line with yours minus theirs (green plus, red minus); the total and max damage cells too. The tooltip gives both numbers. The dev.92 line is gone.
+- Unverified in the game.
+
+### Their units under ours in the Abroad rows (3.6.0-dev.92)
+- Ronny: we need to show and compare his units and ships too. In the Army and Navy tables, a town abroad with a garrison has a second line, named after the owner, with the garrison per unit type, the total and the max damage, in the same columns as ours. It is read from the same "Occupied Town" window.
+- Unverified in the game.
+
+### Room to overshoot the army buttons (3.6.0-dev.91)
+- Ronny: with the panel minimized, going past an army button closed the list. It now stays open while the mouse is within 100 px to the right of the handles (and 20 px above or below the panel).
+- Unverified in the game.
+
+### Abroad tint per town: red occupied, blue garrisoned (3.6.0-dev.90)
+- Ronny: half as strong, and per town only, so towns we defend or have a garrison in are blueish. The title and column header of the Abroad block have the table's normal colours again.
+- A town counts as occupied when the game's town list says so; every other town abroad is blue. The blue has not been seen in the game.
+
+### Abroad rows more clearly red (3.6.0-dev.89)
+- Ronny: not enough redness. The Abroad rows now have a red tint over the whole block and brighter red lines.
+
+### Abroad rows dark red and visible when minimized; view options on General (3.6.0-dev.88)
+- Ronny: the Abroad table has dark red lines (also the frame of the town abroad you are in), and its town names stay visible when the panel is minimized, like your own.
+- The Town / Island / World options moved to the General tab, box "Show the tables in", all on by default.
+- Unverified in the game.
+
+### Choose the views the tables show in (3.6.0-dev.87)
+- Ronny: an option for showing the tables in Town, Island and World view. Options > City, under "Show TNT overview": In Town view (on), In Island view (off), In World view (off).
+- Unverified in the game.
+
+### The tables show in foreign towns too (3.6.0-dev.86)
+- Ronny: the TNT tables should show in foreign towns. They were limited to own town views.
+- Fixed a fault in dev.85: on a page load in a town abroad it could file that town as one of your own. A foreign town is no longer collected as own, and such a record is removed.
+- Unverified in the game.
+
+### The current town frame follows into towns abroad (3.6.0-dev.85)
+- Ronny: in Tellar Prime the frame stayed on Ålborg. The tables asked TNT's own record of the current town, which did not follow into a foreign town; they now ask what the game's town dropdown has selected. Unverified in the game.
+
+### Dev report keeps tried withdrawals (3.6.0-dev.84)
+- The last ten attempts to bring units back and their outcome are stored, so the report still has them after a page reload.
+
+### Army and navy buttons split like the table handles (3.6.0-dev.83)
+- Ronny: the buttons should show the same army structure as in his own towns. On the world view each island now has one button per full army / navy, one for the incomplete one and one for units outside the set, town by town; dragging a button moves just that button's units. The Abroad rows' handles are split the same way.
+- Units abroad can now also be dragged home on the world view; as in the table the whole group moves (asked first).
+- Unverified in the game.
+
+### Drag armies and navies to and from towns abroad (3.6.0-dev.81)
+- Ronny: armies and navies should be draggable between his own towns and towns abroad. An own town's handle can now be dropped on an Abroad row ("Deploy troops").
+- Abroad rows in the Army and Navy tables have one handle per stationed group. Dropped on an own town, TNT asks first, then uses the Occupied Town window's own controls: change home town (when the target is not the home town), then withdraw. The window is read again after each step. The whole group moves.
+- World view: own units can also be dragged to a foreign town of the target island.
+- Unverified in the game: both directions. The two withdraw requests come from the window's markup and were never recorded.
+
+### Abroad rows: resource order, town links, current town and building colours (3.6.0-dev.80)
+- Ronny: the Abroad towns are sorted by resource, in the order the own towns have their goods; the name is a link that switches to the town; the row of the town on screen is marked like an own town's.
+- A town with a building under way (as last seen with Show Town) has the brown building colour on its name and on the building's cell. The tables are also redrawn on a town switch.
+- Unverified in the game.
+
+### Units abroad: line breaks in the Occupied Town window (3.6.0-dev.79)
+- Ronny: still not showing. The reader expected one space inside the tags; the game's page has line breaks there (the dev report folds them away, so the recorded markup hid it). The town was found but no unit rows. Now all white space is folded before reading; a unit test with broken lines fails without the fix.
+- Unverified in the game.
+
+### Units abroad read again, world view button colours (3.6.0-dev.78)
+- Ronny: the Abroad rows stayed empty. TNT's own read of the Occupied Town window named one of our towns as the current one; it now asks as the game does (the occupied town), and an empty answer without the town is no longer kept. Dev report: "abroad: read by TNT". The cause is assumed until seen working in the game.
+- Ronny: the world view buttons have the same pictures and colours as the Army / Navy handles of the tables (green full, orange incomplete, red only other units).
+- Unverified in the game.
+
+### Army and navy buttons on the world view (3.6.0-dev.77)
+- Ronny: on Show World, each island where you have soldiers or war ships gets an army and/or navy button with the count (own towns and towns abroad; red when some of them are abroad). Hover for the towns and units.
+- Drag a button onto another island to get your towns there; choosing one and a source town sends all of that town's units with the game's "Deploy troops" (a real send). Moving into or out of a foreign town is not offered yet.
+- Unverified in the game.
+
+### Abroad rows copy the columns of each table (3.6.0-dev.76)
+- Ronny: the Abroad list is now rows on top of the Resources, Buildings, Army and Navy tables, in a copy of that table's columns. A cell shows what TNT has seen of the town: our units (Occupied Town window), buildings (once the town has been opened from inside; API `get.military.foreignTowns()`), mine levels (island) and ships or units on their way. "?" means TNT has not seen it (resources, population, citizens, gold, scientists, happiness). Foreign towns are not added to the Total row.
+- The list now reads the units by itself also when it is already unfolded at page load.
+- Unverified in the game.
+
+### Units standing abroad in the Abroad list (3.6.0-dev.75)
+- The Abroad list now shows your units in each occupied town (Army table) and your ships (Navy table), with the town they come from and the gold per hour. They are read from the game's "Occupied Town" window: when you open it, when you unfold the list (towns not read for 10 minutes) and with "Read again". API: `get.military.abroad()`.
+- The world view dev probe now dumps the island tiles (the first one only got ocean tiles).
+- Unverified in the game.
+
+### Abroad list above the Army and Navy tables, Spies abroad without Status (3.6.0-dev.74)
+- Ronny: a foldable "Abroad" list sits above the top header of the Army and Navy tables. It shows every town in the game's town list that is not ours (occupied towns, with land/sea from won battles, assumed), its owner when known, and soldiers (war ships in Navy) on their way there. Units already stationed there are not read yet.
+- Ronny: the Status column is gone from Spies abroad.
+- Dev report probes for the next step: the "Occupied Town" window and the islands of the game's world view (markup not recorded).
+- Unverified in the game.
+
+### New picture on the army buttons (3.6.0-dev.73)
+- Ronny: the movable army buttons show the game's Military advisor helmet instead of the small helmet. The navy buttons are unchanged.
+
+### Upgrade costs and building view figures come from the API (3.6.0-dev.72)
+- The tables and tooltips now take next-level upgrade costs and the Temple, Black Market, Trading Post and Embassy figures from the API (`get.city.upgradeCosts`, `get.city.viewFigures`). TNT no longer copies the view figures into the stored town records.
+- Upgrade costs are now kept in the data store, so `get.city.upgradeCosts` still answers after a page reload.
+
+### Buildings and Town Hall figures come from the API (3.6.0-dev.71)
+- The tables and tooltips now take building levels and the Town Hall figures (net gold, growth, corruption, research, bonuses and so on) from the API (`get.city.buildings`, `get.city.townHall`).
+- The Town Hall figures are now kept in the data store, so `get.city.townHall` still answers after a page reload.
+- The API no longer copies everything it has seen each time it is asked, which makes it cheaper to call.
+
+### One redraw instead of two on a town switch (3.6.0-dev.70)
+- Switching town with the Tavern or Town Hall open drew the tables twice. It now draws them once.
+
+### Wine, happiness, scientists and the building queue come from the API (3.6.0-dev.69)
+- The tables and tooltips now take wine used, satisfaction, mood, growth, scientists, workers and the building queue straight from the API. TNT no longer copies them into the stored town records.
+
+### The tables ask the API less often (3.6.0-dev.68)
+- dev.67 asked the API for each town hundreds of times in one drawing. It now asks once per drawing.
+
+### Stock, storage and production in the tables come from the API (3.6.0-dev.67)
+- The Resources table and its total row, the resource tooltips and the shipping window now take stock, storage capacity and production from the API (`get.city.resources`, `get.city.production`), so all of them show the same, newest figure. The town record only answers for what the API has not seen.
+
+### The store follows TNT's own sends and orders (3.6.0-dev.66)
+- Before the tables read resources from the API, the data store has to know what TNT itself does: goods sent and units ordered from a town that is not on screen are taken off its stored stock, and a Town Hall that TNT reads updates population and free citizens there too.
+- "Copy report for Claude" now compares the store with the stored town records, town by town.
+- Nothing looks different.
+
+### Tables and tooltips get their towns from one place (3.6.0-dev.65)
+- First part of step 4 of `docs/architecture/api.md`. The tables and tooltips now ask `towns.js` for a town instead of reading the stored records themselves, so figures can be moved to the API there, group by group.
+- Nothing looks different: the table and tooltips drawn from the same made-up town were identical before and after, in a browser.
+
+### Islands and other players are in the API (3.6.0-dev.64)
+- Every island you look at is saved with its towns, owners and alliances (the last 60, and always your own islands). Step 3 of `docs/architecture/api.md` is done.
+- New API getters: `get.island.get(id)`, `get.island.list()`, `get.players.get(id)`, `get.players.list()`. A player is identified by id.
+- The Intelligence Center still keeps its own player records. Checked in a browser against an imitated island, not yet in the real game.
+
+### Movements, finances and transport ships are in the API (3.6.0-dev.63)
+- First part of step 3 of `docs/architecture/api.md`. Transports and troops on their way, the player's gold figures and the number of ships are saved in the data store.
+- New API getters: `get.military.fleets()` and `get.military.troops()`. `get.player.finances()` and `get.military.transporters()` answer from the store after a page reload.
+- Nothing looks different: the tables still read their own copies.
+
+### Temple tooltip: only your own people's faith (3.6.0-dev.62)
+- Ronny: island faith was wrong and is not needed. The Temple tooltip now shows the priests and the share of the town's population converted; island faith and the faith barometer are gone from it.
+
+### Tampermonkey finds new dev builds (3.6.0-dev.61)
+- Dev builds pointed Tampermonkey's update check at the release file, so it said the installed version was the latest. They now point at the dev script. Install this one through the link once; later ones are found by the update check.
+
+### The Temple tooltip shows the priests (3.6.0-dev.60)
+- Ronny: nothing in the Temple tooltip changed after Confirm or after opening the Temple. It had no line for priests; it does now.
+
+### Temple and Own Offers update at Confirm (3.6.0-dev.59)
+- Ronny: changing the priests and clicking Confirm should update TNT. The number (and the Trading Post's Own Offers) is now noted at the click and saved when the game accepts it. A refused Confirm saves nothing.
+- The priests field is also found when "Confirm" is only the label of the button; before, TNT could miss the priests in the Temple altogether.
+- Checked in a browser against an imitated Temple, not yet in the real game.
+
+### The last views are read into the data store (3.6.0-dev.58)
+- Temple, Black Market, Trading Post and Embassy figures, the upkeep discount (Finances) and the researches on a unit's help page are read when the page has been drawn, and saved in the data store. Priests and Own Offers are read once per opening, so numbers you type but do not confirm are not taken.
+- The Research Advisor and Finances replies are saved there too.
+- New API getters: `get.city.viewFigures(id)`, `get.player.research()`, `get.player.upkeepDiscount()`.
+- Checked in a browser against imitated views, not yet in the real game.
+
+### The Workshop is read as it is drawn (3.6.0-dev.57)
+- Upgrade levels are read the moment the Workshop shows them, also when you switch tab, and saved in the data store with the time each unit was seen.
+- New API getter: `get.player.workshop()`.
+- Checked in a browser against an imitated Workshop, not yet in the real game.
+
+### The Town News is read as it is drawn (3.6.0-dev.56)
+- Finished unit production, Cinetheatre bonuses and occupations are read the moment the Town News shows them, also when you turn a page in it, and saved in the data store. Before, it was read once, 0.6 seconds after opening.
+- New API getter: `get.player.townNews()`.
+- Checked in a browser against imitated Town News, not yet in the real game.
+
+### The Gods' Shrine is read as it is drawn (3.6.0-dev.55)
+- Who worships which deity is read the moment the Worship tab changes, and saved in the data store. Before, it was read after half a second and then at most every 1.5 seconds, so a quick second change could be missed.
+- New API getter: `get.player.shrine()`. It is the first figure of the player as a whole in the store (`ikariam:data.changed` then has `cityId: null`).
+- Checked in a browser against an imitated Shrine, not yet in the real game.
+
+### Barracks and Shipyard are read as they are drawn (3.6.0-dev.54)
+- Second step of `docs/architecture/api.md`, first part. The units in training and the figure under each unit are read the moment the window shows them, not 0.9 and 3.5 seconds later, and are saved in the data store.
+- New API getters: `get.city.training(id)` and `get.city.unitCounts(id)`.
+- Checked in a browser against an imitated Barracks, not yet in the real game. The Shipyard is assumed to look alike.
+
+### The API remembers resources and buildings (3.6.0-dev.53)
+- First step of `docs/architecture/api.md`. Resources, storage capacity, population, production and buildings of each own town are saved in the data store with the time they were seen, so `get.city.resources`, `production`, `buildings` and `core` still answer after a page reload. Such an answer carries `stale: true` and `saved: true`. What earlier versions had in the town records is taken over once.
+- Nothing looks different yet: the tables still read the town records.
+- Checked in a browser with a reload against an imitated game, not yet in the real one.
+
+### Full Academies are marked without opening each one (3.6.0-dev.52)
+- Ronny: every Academy was full, but the Scientists column was neither green nor hidden. TNT only knew the number of places after the Academy (or the premium Citizens tab) had been opened. Until then the places now come from the Academy's level (a fixed table, not recorded from the game); what the game shows wins.
+- Hiding the column when every town is full is the existing option "Hide finished columns" for Scientists.
+
+### Town Hall "Save" is read (3.6.0-dev.51)
+- Ronny: changing the scientists in the Town Hall and clicking Save did not change the table (dev report: saved 255, TNT kept 256). The reply brings figures but no view, and was ignored. TNT now takes the workers (wood, luxury, scientists, priests) you saved once the game confirms them, and net gold, research and its cost from the reply.
+- Fixed (dev.50): the Academy reader also read the Town Hall window, which has a scientists field of the same name. It now needs the Academy window.
+- New for plugins: `get.city.workers(id)`. Dev report: "town hall: what TNT saw".
+- Checked in a browser against an imitated Town Hall, not yet in the real game.
+
+### Scientists on the data store (3.6.0-dev.50)
+- The scientists of a town follow the game at once: from the Academy's own slider data, from the number confirmed with "Confirm" when the game accepts it, from the Town Hall and from the premium Citizens tab (every town in one go; the Scientists column ignored it before).
+- An Academy that opens with the page (a click on another town's Academy in the table) is read too; it was not before.
+- Fixed: moving the slider within 1.5 seconds after opening the Academy, or a refused Confirm, could store a number the town does not have.
+- The places in the Academy are kept with the Academy level they were seen at. After an upgrade the old number is no longer used, so a town does not show as full until the Academy or the Citizens tab is opened again.
+- New for plugins: `get.city.scientists(id)`. Dev report: "academy: what TNT saw".
+- Checked in a browser against an imitated Academy, not yet in the real game.
+
+### Building queue on the data store (3.6.0-dev.49)
+- The green arrow of the premium building queue ("34 ↑37") could stay after the game had nothing queued any more (seen 2026-12-30: Svendborg Shipyard "32↑" while the game said "Needed for level 33"), because the queue was only replaced while the Building Construction List was open.
+- The list is now read the moment it changes, instead of 1.5, 5 and 12 seconds after the town is drawn. It is filed under the town its own links name, and read by its structure, so it works in every game language.
+- While the list is closed, a waiting level goes away when it is reached or being built, when the building's own "Needed for level N" shows that nothing that high waits, or when the town builds nothing at all (assumed rule).
+- The arrow and the "In queue" frame no longer count the level being built right now as waiting.
+- New for plugins: `get.city.buildQueue(id)`. Dev report: "building queue: fields in the town data" shows whether the game sends the queue with every town, which would make the open list unnecessary.
+- Checked in a browser against an imitated list, not yet in the real game.
+
+### Happiness follows Cheers! on screen (3.6.0-dev.48)
+- Ronny: after setting the wine to max and Cheers! the hidden Happiness column did not come back. Reproduced in a browser with an imitated Tavern: the new figure was stored, but the table was not drawn again when the same reply had already drawn it once (mistake of dev.47). Fixed, with a test.
+- The Tavern window is read again after every confirmed order, also when the reply only brings the smiley, and the wine bonus is taken from the window when the Tavern was opened by a page load.
+- Dev report: "tavern: what TNT saw" (clicks, replies and stored figures) and "happiness column" (why it is hidden, per town).
+
+### Data store, first part: wine and happiness (3.6.0-dev.47)
+- Ronny: TNT should be an API over Ikariam, with one store that everything reads, so shown data can be trusted. First slice: the wine a town serves, its wine bonus, satisfaction, smiley and growth. Each value is saved with the time it was seen and its source, the newest wins, and it survives page reloads. Description in `docs/architecture/data-store.md`.
+- The Tavern is read when its window changes instead of 1.2 to 4 seconds later. After "Cheers!" the new wine is stored when the game confirms the order; a refused order changes nothing, and moving the slider without Cheers! never does.
+- The Happiness tooltip's age now says when the satisfaction was seen (it showed the town's last update of any kind). A satisfaction figure newer than the smiley gets the smiley that goes with the figure. The premium Citizens tab also updates growth.
+- New for plugins: `get.city.wine(id)`, `get.city.happiness(id)` and the event `ikariam:data.changed`.
+- Checked in a browser against an imitated Tavern, not yet in the real game.
+
+### Dev report: why a move is or is not in the Transport column (3.6.0-dev.46)
+- Ronny (2026-12-31): navy movements missing from the Transport column (17 moves on the General's list, e.g. 300+31+10 ships, only one entry in the Army table). "troops: moves and ledger" now lists per move the type, mission, ship classes, soldiers, war ships, whether the target is an own town and `shownInTable`. Only moves to one of the own towns are shown in that column; moves to foreign towns (attack, plunder, blockade) never were. No behaviour change.
+
+### Resource pictures on occupied towns in the town dropdown (3.6.0-dev.45)
+- Ronny: the two occupied towns (red rows) at the bottom of the header town dropdown had no picture. Own towns only were matched; now the other towns of the header list get the picture too, from the list's own trade good or else the good of the island they stand on (islands TNT has seen). Closed box with an occupied town selected too. Unverified in game: if the list carries no good and the island was never seen, the row stays without.
+
+### Army buttons: green, orange, red (3.6.0-dev.44)
+- Ronny: green stays a full army, an army with units missing is orange (it was yellow to red), and the units that fit in no army get their own red button. The same for the Navy buttons.
+
+### Table config button stays in the first header cell (3.6.0-dev.43)
+- Ronny: the gear sits at the right end of the first top header cell, beside play, refresh and eye, not at the far right of the table.
+
+### Table config button in the top header bar (3.6.0-dev.42)
+- Ronny: the gear moved from beside "City" to the right end of the table's top header bar (Resources, Buildings, Army, Navy). It looks like the other panel buttons, has a new drawn gear icon, and shows pressed in with a green frame while config mode is on.
+
+### World map: hide players (3.6.0-dev.41)
+- Ronny: each player in the map legend has a tick box; an unticked player's towns are not drawn (and not in the island tooltip), and the choice is remembered. The list for a clicked island still shows everyone.
+
+### World map: green border marks your islands (3.6.0-dev.40)
+- Ronny: the islands where you have towns get a green border on their square instead of the green circle.
+
+### npm test works again (3.6.0-dev.39)
+- The equivalence check crashed since dev.134: the dev profiler (`src/core/debug/perf.js`) patched `jQuery.event` without checking that it exists, and the test's jQuery stub has none. It now skips the jQuery patch there. No behaviour change in the game.
+- The equivalence baseline was regenerated (it had not been updated while the check was crashing).
+
+### Dry run removed: sending is always real (3.6.0-dev.38)
+- Ronny: the two "Dry run" options (shipping goods, and troop quick send for units and ships) are gone. A send, a deployment (click or dragged handle) and the Build button now always act for real. Shift-drop sends at once with the last amount of the route.
+- A real send of ships has not been seen working yet.
+
+### World map: game-style tooltip on island boxes (3.6.0-dev.37)
+- Ronny: the island boxes use the in-game tooltip instead of the browser's plain one: island, then the followed players grouped and coloured by status with their towns and levels, your towns there and the age of the data.
+
+### World map: islands with mixed statuses are split in four (3.6.0-dev.36)
+- Ronny: an island box where the followed players have different statuses (friend, neutral, enemy, ?) is now four small squares in those colours. The box's hover text lists every followed town on the island.
+
+### Setting wine updates population too (3.6.0-dev.35)
+- Ronny: every view that is loaded should update its values, then the table is redrawn once. The Town Halls read for the wine window now update population, free citizens and the other Town Hall figures of every town, also where the wine does not change.
+
+### The table stays open while a right click menu is used (3.6.0-dev.34)
+- Ronny: with the panel minimized, moving onto a right click menu (Happiness, Army, Navy) folded the table away.
+
+### The wine window shows the expected smiley (3.6.0-dev.33)
+- Ronny: the Happiness column of the window has the smiley now and the one expected after **Set wine**. Estimated smileys elsewhere follow the same limits (the old guess took the nearest town's word, which could show a happy face for a low figure).
+
+### "Set to optimal" serves the most wine to towns that are not full (3.6.0-dev.32)
+- Ronny: a full town gets the least wine that keeps its happiness above 0; a town that is not full gets the most the Tavern serves, so it grows as fast as it can.
+
+### Sending units no longer hides finished training (3.6.0-dev.31)
+- Ronny's report: the Army table was behind until "Troops in town" was opened. One cause found in the code: after TNT sent units or ships from a town, finished training from before the send was never added from the Town News. A send from the open town could also be undone by an older troops view.
+- Dev report: counts and time stamps per town, and why each Town News row was booked or not.
+
+### Unit counts are read in the Barracks and Shipyard (3.6.0-dev.30)
+- Ronny: update the numbers whenever TNT sees them. Opening a Barracks or Shipyard now takes the town's own count from the figure under each unit (also when TNT reads the view itself for a build plan). The value's real shape is not recorded yet; the dev report has "training: units in town".
+
+### Finished units lose their "+x" when the Town News reports them (3.6.0-dev.29)
+- Ronny's report: the Town News said 5 ships were done, the Navy table showed them and still "+5" beside them (TNT's own time estimate was still running), so they would have been counted twice later. The news now takes the finished batch out of the queue TNT keeps.
+- The Army and Navy tables also redraw when the next batch is due, without a page load.
+
+### Both "+x" figures 1 px lower (3.6.0-dev.28)
+- Ronny: both small figures moved 1 px down.
+
+### The lower "+x" sits a little lower (3.6.0-dev.27)
+- Ronny: the "on the way" figure is moved 2 px down.
+
+### Every "+x" keeps its own line (3.6.0-dev.26)
+- Ronny: the same in all cells. The red "in training" figure is always on the upper line and the green "on the way" figure on the lower one, also when a cell has only one of them.
+
+### The two "+x" figures are stacked (3.6.0-dev.25)
+- Ronny: to save space, a cell with both now shows the red "in training" figure on top and the green "on the way" figure underneath, instead of side by side. Army and Navy tables, their Total row and the City Info unit columns.
+
+### Happiness stays visible while a town is not full (3.6.0-dev.24)
+- Ronny: with "Hide finished columns" on, Happiness was hidden although no town was full. It now hides only when every town is full and above 0 and below 90.
+
+### Right click on Happiness sets the wine (3.6.0-dev.23)
+- Ronny: right click a town's Happiness cell, or the column header for all towns: **Set to optimal** (the least wine that still lets the town fill its housing) or **Set to max**. A window shows wine per hour and Happiness before and after; **Set wine** serves it town by town. Confirmed by Ronny in the game on 2026-12-31 (at dev.37).
+
+### Dev report records the Tavern's wine form (3.6.0-dev.22)
+- For the coming right click menu on Happiness: the wine levels and the request behind "Cheers!" are needed first. Dev builds only.
+
+### Town Hall growth is shown as soon as the Town Hall is opened (3.6.0-dev.21)
+- Ronny's report: the Town Hall showed 2.41 per hour and TNT showed 0. An earlier Tavern figure was always preferred; now the one read last wins, and a Town Hall visit is stored and drawn at once.
+
+### Army and Navy transport lines look like the resource ones (3.6.0-dev.20)
+- Ronny: the same limit as for resources. Up to 5 transports (was 3), each a fifth of the cell height, soonest on top, behind the number.
+
+### Army and Navy rows keep their height with several transports (3.6.0-dev.19)
+- Ronny's report: a town with more than one troop movement on its way got a taller row. The progress lines now share one thin band at the bottom of the Transport cell.
+
+### Crystal costs are counted in the build plan (3.6.0-dev.18)
+- Ronny's report: the plan sent a Tender order to a town without crystal. The game names crystal "glass" in its cost lists and TNT skipped it, so Tenders and Doctors looked cheaper than they are.
+- A unit with a cost TNT cannot read is now left out of the plan.
+
+### A refused order shows red again (3.6.0-dev.17)
+- Ronny's report: in dev.16 an order the game did not confirm crashed TNT, so the row stayed yellow and the game's answer was not recorded.
+
+### Ordered towns turn green in the build plan (3.6.0-dev.16)
+- Each row of the plan turns yellow while it is ordered, green when the game accepted it and red when it did not, instead of the list of towns under the table.
+- The plan window and the right click menu are drawn above the Army and Navy tables.
+- Army orders work for Ronny (dev.15). Ship orders were accepted in 12 of 13 towns; why the last town gave no confirmation is not known yet, the dev report now keeps the game's reply when that happens.
+
+### Build plan accepts the towns it reads (3.6.0-dev.15)
+- Ronny's report: the figures were read, but the game writes the form's hidden fields without quotes (`type=hidden`), so every town was rejected.
+- Untried in the game.
+
+### Barracks figures read from the game's template data (3.6.0-dev.14)
+- Ronny's report: the plan could not read any town, because the game sends the Barracks as an empty form and fills it in separately. TNT now reads that part. The dev report keeps a sample of it.
+- Untried in the game.
+
+### Build button orders the units (3.6.0-dev.13)
+- From Ronny's report: the game's training order is recorded. The plan window now reads each town's own Barracks / Shipyard for the cost, citizens and training time per unit (dev.12 guessed them and applied reducer buildings, which the game does not do there), shows "Done in", and its Build button places the orders town by town, stopping at the first one the game does not accept. The "Dry run" option for troops also covers it.
+- "Build missing" now counts units already in training in all the chosen towns.
+- Untried in the game; ship orders are built from the Shipyard's own form, which was not recorded.
+
+### Build menu on the Army and Navy handles (3.6.0-dev.12)
+- Right click a Big Full handle: "Build missing" and "Build new Army / Navy", each "In this town", "On the island" or "In the Empire", and a remembered "By sulfur cost" / "By time" choice.
+- A plan window shows which town would train what, the resources and citizens, how long each queue is busy, and what cannot be built. The Build button is off: the game's training order is not recorded yet, so nothing is sent.
+- "By time" only compares towns (Barracks / Shipyard level and running queue); training time per unit is not known yet.
+- Dev report: a probe for the Barracks / Shipyard training form; the request list keeps longer form bodies.
+- Unverified in the game.
+
+### Big Full Navy handles (3.6.0-dev.11)
+- Ronny's Station fleets previews: the same handles on the Navy table. Big Full Navy (TNT default): 35 Steam Rams, 84 Ballista Ships, 36 Ram Ships, 25 Diving Boats, 6 Balloon Carriers, 30 Paddle Speedboats, 3 Tenders (the Tender count is a proposal). The gear of the Navy table has a "Full navy" line for own numbers (setting `fullNavy`). Dragging a handle deploys exactly those ships (dry run setting applies).
+- Unverified in the game, including a real send of ships.
+
+### Army and Navy tables configurable; own Full army numbers (3.6.0-dev.10)
+- Ronny: 40 Cooks and 5 Doctors stay as TNT defaults, but players set their own numbers, and the Army and Navy tables are configurable like the Resources and Buildings tables. Both have the gear in the City header with a Hide column line; the Army table also has a "Full army" line with one box per unit (empty = TNT default, 0 = not part of it), stored in the setting `fullArmy`. Handles, tooltip and sending follow the player's numbers.
+- Config mode of any table now shows all its option lines also with only one or two towns.
+- Unverified in the game.
+
+### Army handles right of the rows (3.6.0-dev.9)
+- Ronny: they should be to the right of the row, look like a square button/handle, be bigger, and snap to other rows by the y position. The army buttons are now 26 px square handles hanging off the right end of each town's row. While dragging, the handle snaps to the row at the pointer's height (any x); releasing there deploys its units. Escape cancels.
+
+### Army buttons on the town rows, not a column (3.6.0-dev.8)
+- Ronny: "I didn't mean in a column like that." The Armies column (and its total) is gone. The green / yellow-to-red army buttons now sit on the town's own row in the Army table, right of the name, and are dragged onto another town's row as before.
+
+### Big Full Army boxes (3.6.0-dev.7)
+- Ronny: the Army table has an "Armies" column next to the town. One green box per Big Full Army the town holds, plus one box from yellow to red for the next, incomplete one; hover shows what it holds and what is missing. Drag a box onto another town's row to deploy those units there (the quick send, so the dry run option applies). The Total row counts the complete armies.
+- Big Full Army (`src/shared/fullForce.js`): 112 Steam Giants, 84 Sulphur Carabineers, 240 Swordsmen, 30 Mortars, 60 Gyrocopters, 30 Balloon-Bombardiers, 40 Cooks, 5 Doctors. Cooks and Doctors are a proposal, not confirmed. Navy later.
+- Unverified in the game: dragging with the real table, and a real (not dry run) send of a box.
+
+### Dead code removed (3.6.0-dev.6)
+- Audit on request: removed the unused exports `setNav` (playerTracker), `_test` (shipping), `withIsland` (battles), `MOVEMENT_MAX_AGE` (incoming), `FIELDS` (savedMessages), `RESERVE_KEYS` (shipMath), `eventMs` (townNews) and the unused `scratch/` folder. No behaviour change.
+- Kept on purpose: `tnt.utils.switchToCity` and `tnt.utils.buildingExistsInAnyCity` have no callers, but they are part of the equivalence baseline surface (the test cannot run on the cloud box); they go with step 9 together with a baseline update.
+
+### Transport column shows the earliest arrival (3.6.0-dev.5)
+- Ronny's screenshot: Kværndrup's Transport cell said 4h 52m while the tooltip listed a shipment due in about 1h 4m. The cell took the first fleet in the stored order (end of loading) and only then added the route's journey time for loading fleets, so a loading fleet could hide an earlier one. Now every fleet is ranked by its real arrival (end of loading + journey of the route when known), the cell time and the progress strips both start with the earliest (`transportInfo` in tableBuilder.js). Count unchanged.
+
+### Occupiers and blockaders become tracked players (3.6.0-dev.1-4)
+- Ronny's screenshot: island tooltip "GAL02-M is being occupied by fernandochino[-IV-]", a player not in the Intelligence Center. Every town on the island on screen that has an occupier (or blockading fleet) now adds that player to the tracked players, on any island, by player id (name only as label); stopped players stay stopped, and we never add ourselves. The occupier's record keeps `occupies` (town, owner, island, since, seen); entries go away when the island shows the town free again.
+- The island data field names are not recorded: `occupierOf` (src/ikariam/normalize.js) reads any town key containing occup / blockad / besieg (number = id, text = name, trailing "[tag]" split off). - dev.2: the Mayor's Town News rows "The city X, that is on your island, has been occupied by troops from <town>." / "The port of X ... by a fleet from <town>." are read too (`parseOccupationNews`); the news names the attacking TOWN, so its owner is looked up by town name (island on screen, then towns on followed records) and that player is followed; unresolved rows stay in `playerTracker.occNews` and are retried at every island view.
+- dev.3: Ronny's report showed the real shape (proven): `infos.occupation` and `infos.fleetAction` (blockade) carry the player id and name; both are read now. dev.2 proved the Town News rows: GAL02 (owner of GAL02-M) and Αlсhеmіst (Transmutation) were added from news. A sea battle in front of a town (`fleetAction` color seafight) names no player and is skipped. "Bronce" stays unresolved until its owner is seen.
+- dev.4: Ronny's dev.3 report (fresh page load of the island view) parsed both occupied towns (GAL02-M and Allianz, fernandochino id 100800) but fernandochino was not among the followed players: the island of a freshly loaded page is announced before the tracker listens, so it is now looked at once 1.5 s after start; errors in this step are logged as problems and the probe lists the ignore list.
+- Earlier note (guess before the report): dev report probe "islands: occupied towns" lists the real keys.
+
 ## [3.6.0] - 2026-12-28
 
 Built from dev builds 3.5.0-dev.1 to dev.138 (branch `claude.ai`). Details in `docs/features.md`; game facts in `docs/architecture/game-mechanics.md`.

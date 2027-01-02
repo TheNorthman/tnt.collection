@@ -130,11 +130,10 @@ test('the answer: type 10 is success, anything else a refusal', () => {
   assert.equal(parseSendReply([['updateGlobalData', {}]]).badToken, true);
   assert.equal(parseSendReply([]).ok, false);
 });
-test('without dryRun:false the order is not sent', async () => {
+test('an invalid order is not sent', async () => {
   let fetched = 0; globalThis.fetch = async () => { fetched++; return { text: async () => '[]' }; };
-  const r = await tnt.ikariam.do.transport.send({ srcId: 554, dstId: 561, cargo: { wood: 500 }, ships: 1 });
-  assert.equal(r.dryRun, true); assert.equal(fetched, 0);
   assert.equal((await tnt.ikariam.do.transport.send({ srcId: 554, dstId: 554, cargo: {}, ships: 1 })).ok, false);
+  assert.equal(fetched, 0);
   assert.equal(viewUrl({ srcId: 1, dstId: 2, token: 'a b' }).includes('actionRequest=a+b'), true);
 });
 
@@ -144,10 +143,19 @@ test('a real send from the town on screen goes through the game\'s own handler, 
   const fed = [], seen = [];
   globalThis.ikariam = { model: { actionRequest: 'tok' }, controller: { ajaxResponder: { parseResponse: (t) => fed.push(t) } } };
   tnt.ikariam.observer = { snapshot: () => ({ cityId: 554 }), observe: (t) => seen.push(t) };
-  let r = await tnt.ikariam.do.transport.send({ srcId: 554, dstId: 561, cargo: { wood: 500 }, ships: 1, dryRun: false });
+  let r = await tnt.ikariam.do.transport.send({ srcId: 554, dstId: 561, cargo: { wood: 500 }, ships: 1 });
   assert.equal(r.ok, true); assert.equal(fed.length, 1); assert.equal(seen.length, 0);
-  r = await tnt.ikariam.do.transport.send({ srcId: 628, dstId: 561, cargo: { wood: 500 }, ships: 1, dryRun: false });
+  const { createFacts } = await import('../../src/ikariam/facts.js'), { createTownFacts } = await import('../../src/ikariam/townFacts.js');
+  const facts = createFacts({ ns: { get: (k, d) => d, set: () => true } });
+  facts.put(628, { 'city.resources': { wood: 1000, wine: 215 } }, { source: 'reply', at: 100 });
+  tnt.ikariam.townFacts = createTownFacts({ facts });
+  r = await tnt.ikariam.do.transport.send({ srcId: 628, dstId: 561, cargo: { wood: 500, wine: 179 }, ships: 1 });
   assert.equal(r.ok, true); assert.equal(r.onScreen, false); assert.equal(fed.length, 1); assert.equal(seen.length, 0);
+  const stock = facts.get(628, 'city.resources');   // the sender's reply is not read, so the store takes the goods off itself
+  assert.deepEqual([stock.value, stock.source], [{ wood: 500, wine: 36 }, 'sent']);
+  facts.put(628, { 'city.resources': { wood: 1000, wine: 215 } }, { source: 'reply', at: 100 });   // the older sighting does not bring them back
+  assert.equal(facts.get(628, 'city.resources').value.wine, 36);
+  delete tnt.ikariam.townFacts;
   delete globalThis.ikariam;
 });
 
@@ -168,9 +176,13 @@ test('a freighter order carries usedFreightersShips after normalTransportersMax 
   assert.doesNotMatch(buildTransportBody({ srcId: 1, dstId: 2, cargo: {}, ships: 1, token: 't' }), /usedFreightersShips/);
 });
 test('a freighters-only order is accepted by the command, an empty one is not', async () => {
+  const bodies = [];
+  globalThis.fetch = async (url, o) => { if (o?.body) bodies.push(o.body); return { text: async () => JSON.stringify([['provideFeedback', [{ text: 'ok', type: 10 }]]]) }; };
+  tnt.ikariam.observer = { snapshot: () => ({ cityId: 999 }), observe: () => {} };
   const a = await tnt.ikariam.do.transport.send({ srcId: 5, dstId: 6, cargo: { wood: 50000 }, ships: 0, freighters: 1 });
-  assert.equal(a.ok, true); assert.match(a.body, /transporters=0/);
+  assert.equal(a.ok, true); assert.match(bodies[0], /transporters=0/);
   assert.equal((await tnt.ikariam.do.transport.send({ srcId: 5, dstId: 6, cargo: {}, ships: 0, freighters: 0 })).ok, false);
+  assert.equal(bodies.length, 1);
 });
 
 test('replyToken reads the next actionRequest from updateGlobalData', async () => {
@@ -178,4 +190,14 @@ test('replyToken reads the next actionRequest from updateGlobalData', async () =
   assert.equal(replyToken(JSON.stringify([['changeView', ['x', '']], ['updateGlobalData', { actionRequest: 'abc123' }]])), 'abc123');
   assert.equal(replyToken('not json'), null);
   assert.equal(replyToken('[["updateGlobalData",{}]]'), null);
+});
+
+test('reading a town abroad switches the server back to the town on screen, or the next reload would open there', async () => {
+  const urls = [];
+  globalThis.fetch = async (url) => { urls.push(url); return { text: async () => '[]' }; };
+  tnt.ikariam.observer = { snapshot: () => ({ cityId: 554 }), observe: () => {} };
+  await tnt.ikariam.do.military.readAbroad(26472);
+  assert.equal(urls.length, 2);
+  const back = new URL(urls[1], 'https://x').searchParams;
+  assert.deepEqual([back.get('function'), back.get('cityId'), back.get('currentCityId')], ['changeCurrentCity', '554', '26472']);
 });

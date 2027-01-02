@@ -186,6 +186,50 @@ export function islandPlayerRefs(island, ownCityIds = []) {
     return out;
 }
 
+// Players who occupy a town shown on this island (island town `occupier`, see normalize.occupierOf): [{ id, name, kind, town, townId, owner }].
+// Own towns are left out (ownCityIds); the occupier of a town of ours is an enemy and is wanted too, so only the occupier being us is the caller's concern.
+export function occupierRefs(island) {
+    const out = [];
+    for (const c of island?.cities || []) {
+        for (const [how, o] of [['occupation', c && c.occupier], ['blockade', c && c.blocker]]) {
+            if (!o || (!o.name && !o.id)) continue;
+            const hasId = o.id != null && o.id !== '' && o.id !== 0 && o.id !== '0';
+            out.push({ id: hasId ? String(o.id) : null, name: String(o.name || '').trim(), kind: 'occupier', how, town: c.name || '', townId: c.id, owner: c.ownerName || '', ownerId: c.ownerId ?? null, allyTag: o.allyTag || '' });
+        }
+    }
+    return out;
+}
+
+// Remember on the occupier's record which towns he holds: rec.occupies[townId] = { town, owner, ownerId, islandId, islandName, seen }.
+// Towns of this island that he no longer holds are dropped. Returns the number of changes.
+export function observeOccupation(rec, island, now = Date.now()) {
+    if (!rec || !island) return 0;
+    const map = (rec.occupies ||= {}), mine = new Set();
+    let n = 0;
+    for (const ref of occupierRefs(island)) {
+        const same = ref.id && idOf(rec) ? ref.id === idOf(rec) : lower(ref.name) === lower(rec.name);
+        if (!same) continue;
+        const k = (ref.how === 'blockade' ? 'b' : '') + ref.townId;
+        mine.add(k);
+        const old = map[k];
+        if (!old || old.owner !== ref.owner) n++;
+        map[k] = { how: ref.how, town: ref.town, owner: ref.owner, ownerId: ref.ownerId, islandId: island.id, islandName: island.name, x: island.x, y: island.y, since: old ? old.since : now, seen: now };
+    }
+    for (const [tid, t] of Object.entries(map)) if (t.islandId === island.id && !mine.has(tid)) { delete map[tid]; n++; }
+    if (!Object.keys(map).length) delete rec.occupies;
+    return n;
+}
+
+// Owner of a town by its name: the island on screen first (its towns carry owner id and name), then the towns stored on the followed records.
+// Returns { id, name } or null (several players with that town name -> null, a guess would mislead).
+export function townOwnerByName(records, island, townName) {
+    const t = lower(townName); if (!t) return null;
+    const found = new Map();
+    for (const c of island?.cities || []) if (lower(c.name) === t && c.ownerName) found.set(c.ownerId != null ? 'i' + c.ownerId : 'n' + lower(c.ownerName), { id: c.ownerId != null ? String(c.ownerId) : null, name: c.ownerName });
+    if (!found.size) for (const r of Object.values(records || {})) if (Object.values(r.towns || {}).some(x => lower(x.name) === t)) found.set(idOf(r) ? 'i' + idOf(r) : 'n' + lower(r.name), { id: idOf(r), name: r.name });
+    return found.size === 1 ? [...found.values()][0] : null;
+}
+
 // The Info box figures of a town (points and the four score lists), read when a town of the player is selected on the island view.
 // d: { score, builders, research, army, gold, allyName }. A snapshot is kept only when a figure changed.
 export const SCORE_MAX = 120;
@@ -258,6 +302,7 @@ export function mergeRecords(target, source) {
     }
     for (const f of ['ownerId', 'avatarId', 'allyTag', 'allyId']) if (target[f] === undefined || target[f] === null) { if (source[f] !== undefined) target[f] = source[f]; }
     if (source.self) target.self = true;
+    if (source.mapHidden) target.mapHidden = true;
     if (!source.auto) target.auto = false;
     if (!target.state && source.state) target.state = source.state;
     if (!target.ikaMap && source.ikaMap) target.ikaMap = source.ikaMap;
@@ -319,3 +364,6 @@ export function reconcileRenames(players, pairs, now = Date.now()) {
     done.push(...rekey(players, now));
     return done;
 }
+
+// colours of the player state chips (Intelligence Center, town names on the world view)
+export const STATE_STYLE = { '?': { c: '#8a7a5a', bg: '#EFE6CC', t: '?' }, friend: { c: '#1d7a1d', bg: '#DDF0D0', t: 'friend' }, neutral: { c: '#5d6670', bg: '#E4E7EA', t: 'neutral' }, enemy: { c: '#b52a2a', bg: '#F6D6D2', t: 'enemy' } };

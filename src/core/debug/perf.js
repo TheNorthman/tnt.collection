@@ -140,7 +140,7 @@ if (__TNT_DEBUG__) (function () {
     // ---- jQuery ---------------------------------------------------------------------------------------------------------------------
     function patchJQuery() {
         const $j = window.jQuery || window.$;
-        if (!$j || !$j.fn || $j.fn.__tntp) return;
+        if (!$j || !$j.fn || !$j.event || $j.fn.__tntp) return;
         $j.fn.__tntp = true;
         // event handlers added by TNT (named by event, delegate selector and where .on was called)
         const add = $j.event.add;

@@ -32,7 +32,7 @@ test('config mode: option lines, hidden city rows, footer, same row count', () =
     assert.ok(out.includes('Hide column') && out.includes('Max level'));
     assert.ok(out.includes('data-hide-col="a:y" checked'));
     assert.ok(out.includes('data-limit-building="x"'));
-    assert.ok(out.includes('Click &#9881; to leave'));
+    assert.ok(out.includes('tnt_gear_ico'));
     assert.ok(out.includes('visibility:hidden">Three'));   // later city rows stay (invisible) so the size is kept
     assert.ok(out.includes('tnt_cfg_sel') && !out.includes('tnt_selected'));
 });

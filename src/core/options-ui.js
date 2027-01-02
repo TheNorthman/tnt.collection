@@ -116,12 +116,16 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ['tntFleetAutoRefresh', tnt.settings.get('fleetAutoRefresh', true) !== false, 'Read transports in the background', 'Read the Trade Fleet every few minutes (the same request the game makes when you open it) so the town and resource tooltips show goods on their way']
         ]));
         const secShip = section('Shipping (drag a resource number onto the same resource of another town)', rows([
-            ['tntShippingDryRun', tnt.settings.get('shippingDryRun', true) !== false, 'Dry run', 'Show everything but do not really send ships. Switch off to send for real.'],
-            ['tntTroopsDryRun', tnt.settings.get('troopsDryRun', true) !== false, 'Troop quick send: dry run', 'Army and Navy tables: select units, click a town to deploy them there. Dry run shows what would be sent without sending. Switch off to send for real.'],
             ['tntShippingShiftDrop', tnt.settings.get('shippingShiftDrop', true) !== false, 'Shift-drop repeats the last amount', 'Hold Shift while dropping to send the last amount of that route without the dialog']
         ]));
 
+        const secViews = section('Show the tables in', rows([
+            ['tntTablesInTown', resourceSettings.showInTown, 'Town view', 'Your own and foreign towns'],
+            ['tntTablesInIsland', resourceSettings.showInIsland, 'Island view', 'The island view'],
+            ['tntTablesInWorld', resourceSettings.showInWorld, 'World view', 'The world map']
+        ]));
         const tabGeneral = cols(
+            secViews +
             section('Interface', rows([
                 ['tntAllRemovePremiumOffers', settings.removePremiumOffers, 'Remove premium offers', 'Hide the premium advertising banners'],
                 ['tntNotificationAdvisors', settings.notificationAdvisors, 'Advisor notifications', 'Show notifications from your advisors'],
@@ -203,14 +207,21 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             hideRow('tntCityHideFinCitizens', 'cityHideFinishedCitizens', 'Citizens', 'Hidden while no town has free citizens and open jobs') +
             hideRow('tntCityHideFinGold', 'cityHideFinishedGold', 'Gold per hour', 'Hidden while every town has a positive income') +
             hideRow('tntCityHideFinScientists', 'cityHideFinishedScientists', 'Scientists', 'Hidden while every town has a full Academy') +
-            hideRow('tntCityHideFinHappiness', 'cityHideFinishedHappiness', 'Happiness', 'Hidden while every town is above 0 and below 90') +
+            hideRow('tntCityHideFinHappiness', 'cityHideFinishedHappiness', 'Happiness', 'Hidden while every town is full and above 0 and below 90') +
             row('tntCityTransportOnlyComing', tnt.settings.get('cityTransportOnlyWhenComing', true) !== false, 'Transport only while something is coming', 'Show the Transport columns (Resources and Buildings table) only while a town has ships on their way. Off = always shown');
         // "Show TNT overview" is the master switch: a line across the whole dialog, above the two columns
+        const on = (k) => tnt.settings.get(k, true) !== false;
         const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row('tntCityShowResources', resourceSettings.showResources, 'Show TNT overview', 'Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it')}</tbody></table></div>` + cols(
             section('Resource table', overviewRows()) +
             section('Resource table features', featureRows()) +
-            section('Buildings table', row('tntCityShowTransportBuildings', resourceSettings.showTransportBuildings, 'Transport columns', 'Merchant ships and freighters on their way, as the last columns of the Buildings table')) +
+            section('Buildings table', row('tntCityShowTransportBuildings', resourceSettings.showTransportBuildings, 'Transport columns', 'Merchant ships and freighters on their way, as the last columns of the Buildings table') +
+                row('tntBuildingsQueueOrder', on('buildingsQueueOrder'), 'Queue order on the arrows', 'A small number by each upgrade arrow: its place in the town\'s building queue (1 is next)')) +
             section('Army and Navy tables', row('tntCityShowTransportMilitary', resourceSettings.showTransportMilitary, 'Transport column', 'Soldiers (Army table) and war ships (Navy table) on their way to each town, as the last column. Shown only while something is coming, unless "Transport only while something is coming" is off')),
+            section('Towns abroad', rows([
+                ['tntAbroadShow', on('abroadShow'), 'Abroad rows in the tables', 'Occupied and other foreign towns on top of the Resources, Buildings, Army and Navy tables'],
+                ['tntAbroadCompare', on('abroadCompare'), "Compare with the town's garrison", "Army and Navy tables: the owner's units in red under yours, with strength bars and comparison tooltips"],
+                ['tntAbroadLoot', on('abroadLoot'), 'Show what was pillaged', 'Resources table: what you have pillaged from each town, from the stored combat reports']
+            ])) +
             section('Tables (all off = a quick list of your towns)', rows([
                 ['tntCityShowResourcesTable', resourceSettings.showResourcesTable, 'Resources table', 'The resource and city overview'],
                 ['tntCityShowBuildingsTable', resourceSettings.showBuildingsTable, 'Buildings table', 'Building levels per town'],
@@ -237,14 +248,18 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             })()) + secShip);
 
         const tabIsland = cols(section('Island view', rows([
-            ['tntIslandShowCityLvl', settings.showCityLvl, 'Town levels on islands', 'Show the town hall level of each town on the island']
+            ['tntIslandShowCityLvl', settings.showCityLvl, 'Town levels on islands', 'Show the town hall level of each town on the island'],
+            ['tntIslandOwnerNames', on('islandOwnerNames'), 'Player names on town labels', 'Other players\' towns read "player - town"; bold red for players marked enemy in the Intelligence Center'],
+            ['tntIslandChipLabels', tnt.settings.get('islandChipLabels', false) === true, 'Chip style town labels', 'Town labels as chips, like on the world view: your towns green, others in their player\'s colours, a green dot on the towns you can open'],
+            ['tntIslandArmyButtons', on('islandArmyButtons'), 'Army and Navy buttons', 'Buttons beside the towns where you have units. Drag one onto another town to move them']
         ])), '');
 
         const tabWorld = cols(section('World map', rows([
-            ['tntWorldDimUninhabited', tnt.settings.get('worldDimUninhabited', true) !== false, 'Dim uninhabited islands', 'Show islands without any towns at half brightness on the world map']
+            ['tntWorldDimUninhabited', tnt.settings.get('worldDimUninhabited', true) !== false, 'Dim uninhabited islands', 'Show islands without any towns at half brightness on the world map'],
+            ['tntWorldArmyButtons', on('worldArmyButtons'), 'Army and Navy buttons', 'Buttons above the islands where you have units. Drag one onto another island to move them'],
+            ['tntWorldEnemyChips', on('worldEnemyChips'), 'Enemy chips', 'The name and towns of players marked enemy in the Intelligence Center, on the islands where they have towns']
         ])), '');
 
-        const on = (k) => tnt.settings.get(k, true) !== false;
         const tabIC = (tnt.playerTracker?.optionsHtml?.() || '') + cols(section('Reading data', rows([
             ['tntIcAutoFollow', on('icAutoFollow'), 'Follow players on my islands', 'Follow every player who has a town on an island where you have a town'],
             ['tntIcAutoBattles', on('icAutoBattles'), 'Read battle reports', 'Read and store new combat reports in the background when the General alerts, and once a day (the game deletes old reports)'],
@@ -372,6 +387,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowResourcesSulfur': 'cityShowResourcesSulfur',
             'tntCityShowMilitaryUnits': 'cityShowMilitaryUnits',
             'tntCityShowNavy': 'cityShowNavy',
+            'tntTablesInTown': 'tablesInTown', 'tntTablesInIsland': 'tablesInIsland', 'tntTablesInWorld': 'tablesInWorld',
             'tntCityShowResourcesTable': 'cityShowResourcesTable',
             'tntCityShowBuildingsTable': 'cityShowBuildingsTable',
             'tntCityShowArmy': 'cityShowArmy',
@@ -395,9 +411,9 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntTooltipShowTransports': 'tooltipShowTransports',
             'tntTooltipShowProduction': 'tooltipShowProduction',
             'tntWorldDimUninhabited': 'worldDimUninhabited',
-            'tntShippingDryRun': 'shippingDryRun',
-            'tntTroopsDryRun': 'troopsDryRun',
-            'tntShippingShiftDrop': 'shippingShiftDrop'
+            'tntShippingShiftDrop': 'shippingShiftDrop',
+            'tntBuildingsQueueOrder': 'buildingsQueueOrder', 'tntAbroadShow': 'abroadShow', 'tntAbroadCompare': 'abroadCompare', 'tntAbroadLoot': 'abroadLoot',
+            'tntIslandArmyButtons': 'islandArmyButtons', 'tntIslandOwnerNames': 'islandOwnerNames', 'tntIslandChipLabels': 'islandChipLabels', 'tntWorldArmyButtons': 'worldArmyButtons', 'tntWorldEnemyChips': 'worldEnemyChips'
         };
 
         // The game restyles checkboxes, so nothing listens for changes: Save reads every control and stores it.

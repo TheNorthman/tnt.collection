@@ -2,6 +2,7 @@ import { tnt } from '../../core/tnt.js';
 // events.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // Event module - handles all event bindings and interactions
+const CLOSE_MARGIN = 100;   // px right of the panel's handles where a minimized panel stays open
 tnt.events.attachButtonEvents = function () {
         // Attach event handlers for minimize/maximize
         // The button class is the truth: tnt_foreward = minimized (even while hover-expanded), tnt_back = maximized.
@@ -41,11 +42,23 @@ tnt.events.attachButtonEvents = function () {
                 tnt.events.alignControls();
             }
         });
+        // just past the panel and its handles still counts (Ronny, 2027-01-01: overshooting an army button closed the list)
+        const near = () => {
+            const p = tnt.events._pointer;
+            if (!p) return false;
+            const boxes = $('#tnt_info_resources, .tnt_fullstrip').toArray().map(el => el.getBoundingClientRect()).filter(r => r.width && r.height);
+            if (!boxes.length) return false;
+            const left = Math.min(...boxes.map(r => r.left)), right = Math.max(...boxes.map(r => r.right));
+            const top = Math.min(...boxes.map(r => r.top)), bottom = Math.max(...boxes.map(r => r.bottom));
+            return p.x >= left && p.x <= right + CLOSE_MARGIN && p.y >= top - 20 && p.y <= bottom + 20;
+        };
         $(document).off('mouseleave.tntHover').on('mouseleave.tntHover', '#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons', function () {
             if (!isMin()) return;
             clearTimeout(tnt.events._hoverTimer);
-            tnt.events._hoverTimer = setTimeout(function () {
+            tnt.events._hoverTimer = setTimeout(function wait() {
                 if (!isMin() || inside()) return; // still inside (moved between table and buttons)
+                // a right click menu of the panel is open (it lives outside the panel): stay until it is gone
+                if (document.querySelector('.tnt_troopmenu') || near()) { tnt.events._hoverTimer = setTimeout(wait, 250); return; }
                 $('#tnt_info_resources').addClass('minimized');
                 tnt.events.alignControls();
             }, 250);
@@ -56,7 +69,7 @@ tnt.events.attachButtonEvents = function () {
         if (!tnt.events._pointerTracked) {
             tnt.events._pointerTracked = true;
             const savePos = () => { const p = tnt.events._pointer; if (p) { try { sessionStorage.setItem('tnt_pointer', JSON.stringify(p)); } catch (e) { /* ignore */ } } };
-            $(document).on('mousemove.tntPointer', function (ev) { tnt.events._pointer = { x: ev.clientX, y: ev.clientY }; });
+            $(document).on('pointermove.tntPointer', function (ev) { tnt.events._pointer = { x: ev.clientX, y: ev.clientY }; });
             $(window).on('pagehide.tntPointer', savePos);
         }
         tnt.events.expandIfPointerOver = function () {

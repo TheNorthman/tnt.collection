@@ -5,9 +5,10 @@ import { warehouseSafe } from '../../shared/cityFacts.js';
 import { formatDuration } from '../../shared/resourceInfo.js';
 import { FREIGHTER_SLOWDOWN } from '../../ikariam/transport.js';
 import { TIP_COLORS as C } from '../../shared/tipFormat.js';
+import { town } from '../resourceOverview/towns.js';
 // shipping.js: drag a resource cell of one town onto the same resource cell of another town and a dialog asks how many ships to send.
 // The amount modes and reserve options are the ones Ronny picked on the mockup (2026-12-18, mockups/shipping-dialog.html).
-// The real send is done by tnt.ikariam.do.transport; with the option "dry run" (default on) nothing is sent.
+// The send is done by tnt.ikariam.do.transport.
 
 const RES_NAME = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal', sulfur: 'Sulphur' };
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
@@ -28,7 +29,6 @@ const prefs = () => {
     return state.prefs;
 };
 const savePrefs = () => tnt.settings.set('shipping', state.prefs);
-const isDryRun = () => tnt.settings.get('shippingDryRun', true) !== false;
 
 // ---- facts about one town and one resource ----
 function nextUpgradeCost(cityId, city, key) {
@@ -45,7 +45,7 @@ function nextUpgradeCost(cityId, city, key) {
     return best;
 }
 function townFacts(cityId, key) {
-    const city = tnt.data.storage.city?.[cityId];
+    const city = town(cityId);   // the same figures the table shows
     if (!city) return null;
     const f = resourceFacts(city, key);
     // the stored number, the one the table shows (an estimate of the production since the last visit could promise goods that are not there)
@@ -56,7 +56,7 @@ function townFacts(cityId, key) {
 // A send from a town that is not on screen: the game's reply is not stored (its numbers belong to the town on screen),
 // so take the goods off the stored stock of the sender; the real numbers arrive at the next visit.
 function bookSent(r, srcId, cargo) {
-    if (!r || !r.ok || r.dryRun || r.onScreen) return;
+    if (!r || !r.ok || r.onScreen) return;
     const city = tnt.data.storage.city?.[srcId]; if (!city) return;
     for (const [k, v] of Object.entries(cargo || {})) if (typeof city[k] === 'number' && v > 0) city[k] = Math.max(0, city[k] - Math.floor(v));
     // the "can be upgraded" (green) flag was stored when the town was last seen: clear it where the goods that are left no longer pay the next level
@@ -64,7 +64,7 @@ function bookSent(r, srcId, cargo) {
         Object.values(city.buildings || {}).flat().forEach(b => {
             if (!b || !b.upgradable || b.underConstruction) return;
             const c = tnt.tableBuilder.nextCostInfo(srcId, b);
-            if (c && c.items.some(i => Number.isFinite(i.value) && typeof city[i.resource] === 'number' && i.value > city[i.resource])) b.upgradable = false;
+            if (c && c.items.some(i => Number.isFinite(i.value) && typeof city[i.resource] === 'number' && i.value > city[i.resource])) { b.upgradable = false; b.clearedAt = Date.now(); }
         });
     } catch (e) { /* no cost data seen yet: the flag stays until the next visit */ }
     try { tnt.core.storage.save(); } catch (e) { /* kept in memory */ }
@@ -85,7 +85,7 @@ function bookSent(r, srcId, cargo) {
 const ledger = { S: null, F: null, at: 0 };
 const LEDGER_MS = 5 * 60 * 1000;
 function noteShipsSent(info, S, F, r) {
-    if (!info || !r || !r.ok || r.dryRun) return;
+    if (!info || !r || !r.ok) return;
     const fresh = Date.now() - ledger.at < LEDGER_MS;
     const baseS = fresh && ledger.S !== null ? Math.min(ledger.S, info.freeShips ?? Infinity) : (info.freeShips ?? null);
     const baseF = fresh && ledger.F !== null ? Math.min(ledger.F, info.freeFreighters ?? Infinity) : (info.freeFreighters ?? null);
@@ -235,7 +235,6 @@ function firstLook(D, draw = true) {
 }
 
 function render(D) {
-    const dry = isDryRun();
     D.ov.innerHTML = `<div class="tsd" role="dialog" aria-label="Send goods">
       <div class="hd">${tnt.dataCollector.getIcon(RES_INDEX[D.res])}<span class="ti">Send ${RES_NAME[D.res]}: ${esc(D.src.name)} → ${esc(D.dst.name)}</span><span class="big" id="tsBig"></span><span class="x" data-act="close" title="Close">✕</span></div>
       <div class="bd">
@@ -250,7 +249,7 @@ function render(D) {
         <div id="tsWarn"></div>
         <div id="tsResult"></div>
       </div>
-      <div class="ft"><span class="small m" id="tsNote">${dry ? 'Dry run is on (Options, World tab): nothing is really sent.' : ''}</span><span class="sp"></span><button data-act="close">Cancel</button><button class="pri" data-act="another">${dry ? 'Dry run, then another' : 'Send, then another'}</button><button class="pri" data-act="send">${dry ? 'Dry run' : 'Send'}</button></div></div>`;
+      <div class="ft"><span class="small m" id="tsNote"></span><span class="sp"></span><button data-act="close">Cancel</button><button class="pri" data-act="another">Send, then another</button><button class="pri" data-act="send">Send</button></div></div>`;
     drawFleet(D); drawGoods(D); drawHelpers(D); drawReserve(D); update(D);
 }
 const val = (n) => (n ? String(n) : '');
@@ -398,9 +397,8 @@ function onClick(e, D) {
 async function doSend(D, closeAfter) {
     const c = D.plan; if (!c || c.total <= 0 || !D.info || D.busy) return;
     D.busy = true; update(D);
-    const dry = isDryRun();
     const cargo = Object.fromEntries(c.items.filter(i => i.amount > 0).map(i => [i.key, i.amount]));
-    const r = await tnt.ikariam.do.transport.send({ srcId: D.srcId, dstId: D.dstId, cargo, ships: D.S, freighters: D.info.hasFreighterInput ? D.F : undefined, fields: D.info.fields, dryRun: dry });
+    const r = await tnt.ikariam.do.transport.send({ srcId: D.srcId, dstId: D.dstId, cargo, ships: D.S, freighters: D.info.hasFreighterInput ? D.F : undefined, fields: D.info.fields });
     D.busy = false;
     noteShipsSent(D.info, D.S, D.F, r);
     bookSent(r, D.srcId, cargo);
@@ -408,8 +406,7 @@ async function doSend(D, closeAfter) {
     const pf = prefs(), text = c.items.filter(i => i.amount > 0).map(i => `${fmt(i.amount)} ${RES_NAME[i.key].toLowerCase()}`).join(' + ');
     const fleet = `${D.S ? D.S + ' ship' + (D.S > 1 ? 's' : '') : ''}${D.S && D.F ? ' + ' : ''}${D.F ? D.F + ' freighter' + (D.F > 1 ? 's' : '') : ''}`;
     if (!D.F && D.S) { pf.last[`${D.res}|${D.srcId}|${D.dstId}`] = { ships: D.S }; savePrefs(); }
-    toast(dry ? `TNT dry run: would send ${fleet} (${text}) ${D.src.name} → ${D.dst.name}. Nothing was sent.` : `Sent ${fleet} (${text}) ${D.src.name} → ${D.dst.name}. ${r.text}`);
-    if (dry) tnt.core.debug?.log?.(`[TNT] shipping dry-run body: ${r.body}`, 3);
+    toast(`Sent ${fleet} (${text}) ${D.src.name} → ${D.dst.name}. ${r.text}`);
     if (closeAfter) return closeDialog();
     // send another: read the route and the town numbers again
     D.touched = false;
@@ -430,11 +427,10 @@ async function quickRepeat(res, srcId, dstId) {
     const p = planShipment({ mode: 'ships', p: { ships: last.ships }, shipCap: cap, freeShips: info.freeShips ?? 0, src, dst, reserves: pf.reserves });
     if (p.n <= 0) { toast('TNT: nothing to send now (no free ships or the reserve is in the way).'); return true; }
     if (res === 'wine' && pf.noWineOn !== false && leavesTooLittle(p.srcAfter, src.use, pf.noWineBelowHours)) { toast(`TNT: wine rule stops this (would leave ${src.name} below ${pf.noWineBelowHours} h of own use).`); return true; }
-    const dry = isDryRun();
-    const r = await tnt.ikariam.do.transport.send({ srcId, dstId, cargo: { [res]: p.goods }, ships: p.n, fields: info.fields, dryRun: dry });
+    const r = await tnt.ikariam.do.transport.send({ srcId, dstId, cargo: { [res]: p.goods }, ships: p.n, fields: info.fields });
     noteShipsSent(info, p.n, 0, r);
     bookSent(r, srcId, { [res]: p.goods });
-    toast(r.ok ? `${dry ? 'TNT dry run: would send' : 'Sent'} ${p.n} ship${p.n > 1 ? 's' : ''} (${fmt(p.goods)} ${RES_NAME[res].toLowerCase()}) ${src.name} → ${dst.name}.${dry ? ' Nothing was sent.' : ''}` : `TNT: not sent. ${r.text}`);
+    toast(r.ok ? `Sent ${p.n} ship${p.n > 1 ? 's' : ''} (${fmt(p.goods)} ${RES_NAME[res].toLowerCase()}) ${src.name} → ${dst.name}.` : `TNT: not sent. ${r.text}`);
     return true;
 }
 
@@ -478,4 +474,3 @@ export const shippingModule = {
     destroy() { state.handlers.forEach(([n, f]) => document.removeEventListener(n, f)); state.handlers = []; closeDialog(); }
 };
 tnt.core.modules.register(shippingModule);
-export const _test = { townFacts };
