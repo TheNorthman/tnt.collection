@@ -156,3 +156,21 @@ test('observeMine finds the donor by avatar id even after a rename', () => {
     assert.equal(observeMine(r, mine, { id: 3 }, T), 1);
     assert.equal(r.donations['3:wood'].amount, 500); assert.equal(r.donations['3:wood'].workers, 6);
 });
+test('an island visit keeps what the city view saw inside the town', () => {
+  const r = newRecord('Leech', T);
+  observeIsland(r, isl([c(1, 10)]), T);
+  observeCityView(r, { city: { id: 1, name: 'T1', ownerName: 'Leech', ownerId: 99, islandId: 7 }, buildings: [{ type: 'townHall', name: 'Town Hall', level: 10 }] }, T + 1);
+  observeIsland(r, isl([c(1, 11)]), T + D);
+  assert.equal(r.towns[1].level, 11);
+  assert.equal(r.towns[1].buildings.townHall.level, 10);
+  assert.equal(r.towns[1].bseen, T + 1);
+});
+test('merging records keeps the newer island sighting and the newer inside', async () => {
+  const { mergeRecords } = await import('../../src/shared/playerTrack.js');
+  const inside = { townHall: { name: 'Town Hall', level: 10 } };
+  const a = Object.assign(newRecord('A', T, 99), { towns: { 1: { level: 10, seen: 1, bseen: 5, buildings: inside }, 2: { level: 3, seen: 9 } } });
+  const b = Object.assign(newRecord('A', T, 99), { towns: { 1: { level: 11, seen: 9 }, 2: { level: 2, seen: 1, bseen: 4, buildings: inside } } });
+  mergeRecords(a, b);
+  assert.deepEqual([a.towns[1].level, a.towns[1].bseen, a.towns[1].buildings], [11, 5, inside]);
+  assert.deepEqual([a.towns[2].level, a.towns[2].bseen, a.towns[2].buildings], [3, 4, inside]);
+});

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.15
+// @version      3.7.0-dev.16
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -9304,7 +9304,7 @@ ${line2}
           n2++;
         }
       }
-      rec.towns[c.id] = cur;
+      rec.towns[c.id] = { ...old, ...cur };
     }
     for (const [id, t] of Object.entries(rec.towns)) {
       if (t.islandId === island.id && !seen.has(id) && !t.lost) {
@@ -9562,7 +9562,20 @@ ${line2}
   };
   function mergeRecords(target, source) {
     target.since = Math.min(target.since ?? Infinity, source.since ?? Infinity);
-    for (const [id, t] of Object.entries(source.towns || {})) if (!target.towns[id] || (t.seen || 0) > (target.towns[id].seen || 0)) target.towns[id] = t;
+    for (const [id, t] of Object.entries(source.towns || {})) {
+      const have = target.towns[id];
+      if (!have) {
+        target.towns[id] = t;
+        continue;
+      }
+      const town2 = (t.seen || 0) > (have.seen || 0) ? { ...have, ...t } : { ...t, ...have };
+      const inside = (t.bseen || 0) > (have.bseen || 0) ? t : have;
+      if (inside.buildings) {
+        town2.buildings = inside.buildings;
+        town2.bseen = inside.bseen;
+      }
+      target.towns[id] = town2;
+    }
     for (const [k, d] of Object.entries(source.donations || {})) if (!target.donations[k] || (d.seen || 0) > (target.donations[k].seen || 0)) target.donations[k] = d;
     target.log = mergeLists(target.log, source.log, LOG_MAX);
     if (source.scores || target.scores) target.scores = mergeLists(target.scores, source.scores, SCORE_MAX);

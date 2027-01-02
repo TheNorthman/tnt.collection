@@ -41,7 +41,7 @@ export function observeIsland(rec, island, now = Date.now()) {
             if (!!old.plague !== cur.plague) { push(rec, { t: now, type: 'town-plague', cityId: c.id, town: c.name, to: cur.plague }); n++; }
             if ((old.state || '') !== cur.state) { push(rec, { t: now, type: 'town-state', cityId: c.id, town: c.name, from: old.state || '', to: cur.state }); n++; }
         }
-        rec.towns[c.id] = cur;
+        rec.towns[c.id] = { ...old, ...cur };   // keeps what other views stored on the town (buildings and bseen from the city view)
     }
     // a town we knew on this island that is not in the list any more was abandoned, conquered or the player moved
     for (const [id, t] of Object.entries(rec.towns)) {
@@ -291,7 +291,15 @@ export function findRecord(players, { id = null, name = null } = {}) {
 const mergeLists = (a = [], b = [], max = 1e9) => { const m = new Map(); [...a, ...b].forEach(e => { if (!m.has(e.t)) m.set(e.t, e); }); return [...m.values()].sort((x, y) => x.t - y.t).slice(-max); };
 export function mergeRecords(target, source) {
     target.since = Math.min(target.since ?? Infinity, source.since ?? Infinity);
-    for (const [id, t] of Object.entries(source.towns || {})) if (!target.towns[id] || (t.seen || 0) > (target.towns[id].seen || 0)) target.towns[id] = t;
+    for (const [id, t] of Object.entries(source.towns || {})) {
+        const have = target.towns[id];
+        if (!have) { target.towns[id] = t; continue; }
+        // the newer island sighting wins; the inside of the town comes from whichever city view is newer
+        const town = (t.seen || 0) > (have.seen || 0) ? { ...have, ...t } : { ...t, ...have };
+        const inside = (t.bseen || 0) > (have.bseen || 0) ? t : have;
+        if (inside.buildings) { town.buildings = inside.buildings; town.bseen = inside.bseen; }
+        target.towns[id] = town;
+    }
     for (const [k, d] of Object.entries(source.donations || {})) if (!target.donations[k] || (d.seen || 0) > (target.donations[k].seen || 0)) target.donations[k] = d;
     target.log = mergeLists(target.log, source.log, LOG_MAX);
     if (source.scores || target.scores) target.scores = mergeLists(target.scores, source.scores, SCORE_MAX);

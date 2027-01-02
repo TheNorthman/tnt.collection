@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Towns no longer vanish from "Inside the towns" (3.7.0-dev.16)
+- Intelligence Center, player view: every visit to an island (or mine dialog) threw away what TNT had seen inside that player's towns there, so the *Inside the towns* table lost their rows. The buildings are now kept, also when two records of one player are merged. Rows already lost come back when you open each town's view again.
+
 ### Right-click menu on the army and navy buttons (3.7.0-dev.15)
 - The buttons on the world and island views have the same right-click menu as the big handles on the Army and Navy tables: *Send missing*, *Build missing*, *Build new Army / Navy*, and *By sulfur cost* / *By time*.
 
