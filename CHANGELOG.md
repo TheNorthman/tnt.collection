@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added (3.7.0-dev.5)
+- Dev builds: the report lists every stored battle (units, losses and morale per round), to check the battle prediction against real fights.
+
 ### Changed (3.7.0-dev.4)
 - Battle prediction: the bar now says "yours left" and "theirs left" (share of each army's hit points at the end), and the reason says who runs out of morale. A win that comes only from morale, by the side that lost the bigger share, is shown as "unsure", because TNT's morale rule is a guess.
 
